@@ -1464,6 +1464,33 @@
     }
 
 
+    /* Mobile readability pass: give the wheel more room and enlarge its labels.
+       The focused wheel is scaled around the fixed left pointer, so the pointer
+       remains aligned with the selected flavor while the outer labels become easier to read. */
+    @media (max-width:640px) {
+      #wheel-viewport {
+        height:clamp(370px, 52vh, 430px) !important;
+        height:clamp(370px, 52svh, 430px) !important;
+      }
+      #wheel-rotor text[data-ring="3"] { font-size:9.2px !important; }
+      #wheel-rotor text[data-ring="2"] { font-size:11.8px !important; }
+      #wheel-rotor text[data-ring="1"] { font-size:12.9px !important; }
+      #focus-label { font-size:13px; }
+      #panel-prompt { font-size:15px; }
+    }
+    @media (max-width:640px) and (orientation:landscape) and (max-height:500px) {
+      #wheel-viewport {
+        height:clamp(220px, 58vh, 280px) !important;
+        height:clamp(220px, 58svh, 280px) !important;
+      }
+    }
+    @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+      #wheel-rotor text[data-ring="3"] { font-size:9.2px !important; }
+      #wheel-rotor text[data-ring="2"] { font-size:11.8px !important; }
+      #wheel-rotor text[data-ring="1"] { font-size:12.9px !important; }
+    }
+
+
     /* Instagram Story tasting card: 9:16 canvas with substantially larger, legible type. */
     .mag-card-editor-label { display:block; margin:0 0 5px; color:#75604B; font-size:11px; font-weight:700; letter-spacing:.04em; }
     .mag-card-input { width:100%; min-height:44px; border:1px solid #D7C6A9; border-radius:7px; background:#FFFCF6; color:#3D2B20; padding:10px 11px; font-size:16px; line-height:1.3; }
@@ -2584,12 +2611,18 @@
      * Update wheel camera, rotation, and active/dimmed wedge styling
      */
     function updateWheelVisuals() {
-      // Camera framing: zoom out for Level 0 overview, shift right for zoomed focus
+      // Keep the wheel desktop framing unchanged. On phones, enlarge the overview
+      // slightly and zoom focused levels around the fixed left-side flavor pointer.
+      const isCompactLandscape = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches &&
+        (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900);
+      const isPhone = window.matchMedia('(max-width: 640px)').matches || isCompactLandscape;
       if (state.level === 0) {
-        cameraEl.setAttribute('transform', 'translate(240, 190) scale(0.56)');
+        const overviewScale = isPhone && !isCompactLandscape ? 0.62 : 0.56;
+        cameraEl.setAttribute('transform', `translate(240, 190) scale(${overviewScale})`);
         backBtnEl.classList.add('hidden');
       } else {
-        cameraEl.setAttribute('transform', 'translate(382, 190) scale(1.04)');
+        const focusScale = isCompactLandscape ? 1.12 : (isPhone ? 1.20 : 1.04);
+        cameraEl.setAttribute('transform', `translate(382, 190) scale(${focusScale})`);
         backBtnEl.classList.remove('hidden');
         positionBackButton();
       }
