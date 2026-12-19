@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
-  <title>咖啡風味速查 · Specialty Coffee Flavor Wheel</title>
+  <title>咖啡風味速查 · 即時指針風味輪</title>
   <style id="tailwind-precompiled">
 /*! tailwindcss v4.1.10 | MIT License | https://tailwindcss.com */
 @layer properties;
@@ -1411,6 +1411,24 @@
       visibility:hidden;
     }
     #tasting-workbench { scroll-margin-top:72px; }
+
+    /* Keep the sticky title bar above the entire wheel stacking context.
+       The BACK control must never paint over the header while the page scrolls. */
+    #app > header {
+      position:sticky;
+      top:0;
+      z-index:50;
+    }
+    #wheel-viewport {
+      position:relative;
+      z-index:0;
+      isolation:isolate;
+      overflow:hidden;
+    }
+    #btn-wheel-back {
+      z-index:10 !important;
+    }
+
     #card-modal { padding-top:max(12px, env(safe-area-inset-top, 0px)); padding-bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
     #card-modal > div { max-height:calc(100dvh - 24px); min-height:0; }
     #card-modal > div > .overflow-y-auto { min-height:0; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
@@ -1443,6 +1461,54 @@
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
       }
+    }
+
+
+    /* Instagram Story tasting card: 9:16 canvas with substantially larger, legible type. */
+    .mag-card-editor-label { display:block; margin:0 0 5px; color:#75604B; font-size:11px; font-weight:700; letter-spacing:.04em; }
+    .mag-card-input { width:100%; min-height:44px; border:1px solid #D7C6A9; border-radius:7px; background:#FFFCF6; color:#3D2B20; padding:10px 11px; font-size:16px; line-height:1.3; }
+    .mag-card-input:focus { outline:2px solid rgba(181,132,65,.22); border-color:#AD7A35; }
+    .mag-card-photo-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .mag-card-tool-btn { min-height:42px; border:1px solid #8A6841; border-radius:7px; background:#F3EBDD; color:#493426; padding:8px 12px; font-size:12px; font-weight:700; }
+    .mag-card-tool-btn.primary { background:#493426; border-color:#493426; color:#FFF9EF; }
+    .magazine-card { width:min(100%,360px); aspect-ratio:9 / 16; margin-inline:auto; padding:8px; overflow:hidden; border:1px solid #B89460; border-radius:10px; background:#F4EDE1; color:#3D2B20; box-shadow:0 8px 22px rgba(61,43,32,.12); }
+    .mag-card-frame { width:100%; height:100%; min-height:0; border:1px solid rgba(139,102,55,.62); padding:12px; display:flex; flex-direction:column; gap:9px; overflow:hidden; background:linear-gradient(145deg,#FBF8F1 0%,#F4EBDD 100%); }
+    .mag-card-topline { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#80684F; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; font-weight:700; letter-spacing:.10em; white-space:nowrap; }
+    .mag-card-topline .brand-mark { color:#A87532; }
+    .mag-card-photo { position:relative; flex:0 0 34%; min-height:0; overflow:hidden; border-radius:5px; background:linear-gradient(135deg,#E8D8BE,#C9A879); }
+    .mag-card-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+    .mag-card-photo-placeholder { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:#6B5138; background:radial-gradient(circle at 50% 42%,#F7EAD5 0,#E4D0B0 58%,#C9A879 100%); text-align:center; }
+    .mag-card-photo-placeholder .cup-mark { width:48px; height:48px; border:1px solid rgba(86,59,35,.55); border-radius:50%; display:grid; place-items:center; font-size:25px; }
+    .mag-card-photo-placeholder small { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; font-weight:700; letter-spacing:.14em; }
+    .mag-card-photo-caption { position:absolute; right:9px; bottom:9px; padding:5px 8px; border:1px solid rgba(255,249,239,.72); border-radius:3px; background:rgba(55,38,27,.76); color:#FFF9EF; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; letter-spacing:.10em; }
+    .mag-card-copy { min-height:0; flex:1; display:flex; flex-direction:column; overflow:hidden; }
+    .mag-card-kicker { color:#A87532; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; font-weight:700; letter-spacing:.12em; }
+    .mag-card-bean-name { margin-top:4px; color:#3D2B20; font-family:'Noto Serif TC','Songti TC',serif; font-size:clamp(25px,7vw,31px); font-weight:800; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+    .mag-card-origin { margin-top:5px; color:#80684F; font-size:14px; line-height:1.5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .mag-card-rule { height:1px; flex:0 0 1px; margin:9px 0 8px; background:linear-gradient(90deg,#B89460,rgba(184,148,96,.12)); }
+    .mag-card-section-label { display:flex; align-items:center; justify-content:space-between; gap:8px; color:#80684F; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; font-weight:700; letter-spacing:.08em; }
+    .mag-card-tags { display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; max-height:88px; overflow:hidden; margin-top:7px; }
+    .mag-card-tag { display:inline-flex; align-items:center; gap:5px; min-height:25px; padding:4px 8px; border:1px solid #D9C8AA; border-radius:4px; background:#FBF7EF; color:#493729; font-size:13px; line-height:1.25; white-space:nowrap; }
+    .mag-card-tag-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; }
+    .mag-card-score-row { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:center; gap:8px; margin-top:9px; padding:9px 8px; border:1px solid #D8C5A5; border-radius:5px; background:#F0E6D5; }
+    .mag-card-score-number { color:#8A5D26; font-family:ui-serif,Georgia,serif; font-size:29px; font-weight:800; line-height:1; }
+    .mag-card-score-caption { margin-top:4px; color:#80684F; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:8px; letter-spacing:.06em; }
+    .mag-card-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; }
+    .mag-card-metric { min-width:0; text-align:center; border-left:1px solid #D8C5A5; }
+    .mag-card-metric:first-child { border-left:0; }
+    .mag-card-metric b { display:block; color:#493729; font-size:11px; line-height:1.3; white-space:nowrap; }
+    .mag-card-metric span { display:block; margin-top:3px; color:#A87532; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; font-weight:800; }
+    .mag-card-description { margin-top:10px; color:#5E4A38; font-size:14px; line-height:1.6; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .mag-card-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:8px; border-top:1px solid #D9C8AA; color:#80684F; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:9px; letter-spacing:.07em; }
+    .mag-card-footer strong { color:#493426; font-family:'Noto Serif TC','Songti TC',serif; font-size:12px; letter-spacing:.03em; }
+    @media (max-width:390px) {
+      .magazine-card { width:min(100%,330px); padding:7px; }
+      .mag-card-frame { padding:10px; gap:7px; }
+      .mag-card-photo { flex-basis:33%; }
+      .mag-card-tags { max-height:82px; }
+      .mag-card-tag { font-size:12px; padding:3px 6px; }
+      .mag-card-score-row { grid-template-columns:70px minmax(0,1fr); gap:5px; padding:7px; }
+      .mag-card-metric b { font-size:10px; }
     }
   </style>
 </head>
@@ -1541,8 +1607,8 @@
       <!-- Hint Pill Bottom-Left -->
       <div class="absolute left-3 bottom-3 z-10 pointer-events-none bg-[#FCFBF8]/90 border border-[#DCD7CD] rounded-[4px] px-2 py-1 text-[10px] text-[#6E6962] shadow-sm flex items-center gap-1">
         <span>↔</span>
-        <span class="wheel-touch-hint">左右滑動旋轉</span>
-        <span class="wheel-mouse-hint">拖曳旋轉風味輪</span>
+        <span class="wheel-touch-hint">左右滑動，指針同步選取</span>
+        <span class="wheel-mouse-hint">拖曳旋轉，指針同步選取</span>
         <span class="wheel-scroll-hint">上下滑動頁面</span>
       </div>
     </section>
@@ -1650,71 +1716,76 @@
     已複製到剪貼簿
   </div>
 
-  <!-- Shareable Tasting Card Modal -->
-  <div id="card-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#23201D]/65 backdrop-blur-sm p-4">
-    <div class="w-full max-w-[420px] bg-[#F7F5F0] border-2 border-[#23201D] rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-      <!-- Modal Header -->
-      <div class="px-4 py-3 border-b border-[#DCD7CD] flex items-center justify-between bg-[#FCFBF8]">
+  <!-- Shareable Specialty Coffee Magazine Card Modal -->
+  <div id="card-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#23201D]/70 backdrop-blur-sm p-3">
+    <div class="w-full max-w-[460px] bg-[#F5EFE4] border border-[#B89460] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[94dvh]">
+      <div class="px-4 py-3 border-b border-[#D8C5A5] flex items-center justify-between bg-[#FBF8F1]">
         <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#C94930]"></span>
-          <h3 id="modal-title" class="font-serif-tc font-bold text-[15px] text-[#23201D]">咖啡風味小卡預覽</h3>
+          <span class="w-2.5 h-2.5 rounded-full bg-[#B7833F]"></span>
+          <div>
+            <h3 id="modal-title" class="font-serif-tc font-bold text-[15px] text-[#493426]">精品咖啡・品飲誌小卡</h3>
+            <p class="font-mono-code text-[9px] tracking-[.13em] text-[#80684F]">INSTAGRAM STORY · 9:16</p>
+          </div>
         </div>
-        <button id="btn-close-modal" type="button" class="w-7 h-7 rounded-full border border-[#DCD7CD] hover:border-[#23201D] flex items-center justify-center text-[#23201D] text-lg leading-none">&times;</button>
+        <button id="btn-close-modal" type="button" aria-label="關閉小卡預覽" class="w-10 h-10 rounded-full border border-[#D8C5A5] hover:border-[#493426] flex items-center justify-center text-[#493426] text-xl leading-none">&times;</button>
       </div>
 
-      <!-- Modal Scrollable Content -->
-      <div class="p-4 overflow-y-auto flex-1 space-y-4">
-        <!-- Editable Bean Info -->
-        <div class="grid grid-cols-1 gap-2.5">
+      <div class="p-3 sm:p-4 overflow-y-auto flex-1 space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <label class="col-span-2"><span class="mag-card-editor-label">咖啡名稱</span><input id="input-bean-name" type="text" value="衣索比亞 耶加雪菲" placeholder="例如：衣索比亞 耶加雪菲" class="mag-card-input" /></label>
+          <label><span class="mag-card-editor-label">產區 / 莊園</span><input id="input-origin-name" type="text" placeholder="例如：Gedeb · G1" class="mag-card-input" /></label>
+          <label><span class="mag-card-editor-label">沖煮備註（選填）</span><input id="input-brew-note" type="text" placeholder="V60 · 92°C · 水洗" class="mag-card-input" /></label>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <label class="block text-[11px] font-medium text-[#6E6962] mb-1">豆款 / 產區名稱</label>
-            <input id="input-bean-name" type="text" value="衣索比亞 耶加雪菲" placeholder="例如：衣索比亞 耶加雪菲" class="w-full px-3 py-2 text-[13px] bg-[#FCFBF8] border border-[#23201D] rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#23201D]" />
+            <p class="text-[11px] font-bold text-[#493426]">咖啡照片</p>
+            <p class="text-[10px] text-[#80684F]">可從手機相簿或電腦選取圖片</p>
           </div>
-          <div>
-            <label class="block text-[11px] font-medium text-[#6E6962] mb-1">沖煮備註 / 日期（選填）</label>
-            <input id="input-brew-note" type="text" value="" placeholder="例如：手沖 V60 · 92°C · 水洗處理" class="w-full px-3 py-2 text-[13px] bg-[#FCFBF8] border border-[#DCD7CD] rounded-[4px] focus:outline-none focus:border-[#23201D]" />
+          <div class="mag-card-photo-tools">
+            <input id="card-photo-input" type="file" accept="image/*" class="hidden" />
+            <button id="btn-choose-card-photo" type="button" class="mag-card-tool-btn primary">＋ 從相簿選照片</button>
+            <button id="btn-remove-card-photo" type="button" class="mag-card-tool-btn" hidden>移除照片</button>
           </div>
         </div>
 
-        <!-- Live Preview Card -->
-        <div id="tasting-card-preview" class="bg-[#FCFBF8] border-2 border-[#23201D] rounded-[6px] p-4 shadow-md">
-          <div class="flex items-start justify-between border-b border-[#DCD7CD] pb-2.5 mb-3">
-            <div>
-              <p class="font-mono-code text-[9px] tracking-[0.16em] text-[#6E6962] uppercase">Tasting Note Card</p>
-              <h4 id="preview-bean-name" class="font-serif-tc font-bold text-[19px] text-[#23201D] mt-0.5 leading-snug">衣索比亞 耶加雪菲</h4>
-              <p id="preview-bean-meta" class="text-[10px] text-[#6E6962] mt-1"></p>
-              <p id="preview-brew-note" class="text-[11px] text-[#6E6962] mt-0.5"></p>
+        <!-- Exact 9:16 Story preview; exported as 1080 × 1920 PNG. -->
+        <div id="tasting-card-preview" class="magazine-card" aria-label="Instagram 限時動態 9 比 16 咖啡品飲小卡預覽">
+          <div class="mag-card-frame">
+            <div class="mag-card-topline">
+              <span class="brand-mark">THE COFFEE JOURNAL</span>
+              <span id="preview-date">2026.12.19</span>
             </div>
-            <div class="text-right font-mono-code text-[10px] text-[#6E6962] shrink-0 pl-2">
-              <div id="preview-date">2026.12.19</div>
-              <div id="preview-count-label" class="mt-0.5 font-semibold text-[#23201D]">0 NOTES</div>
+            <div class="mag-card-photo">
+              <img id="preview-photo" alt="咖啡品飲照片" hidden />
+              <div id="preview-photo-placeholder" class="mag-card-photo-placeholder">
+                <span class="cup-mark">☕</span>
+                <small>YOUR COFFEE MOMENT</small>
+              </div>
+              <span class="mag-card-photo-caption">SINGLE ORIGIN / TASTING</span>
             </div>
-          </div>
-
-          <!-- Visual Color Spectrum Bar -->
-          <div id="preview-color-bar" class="w-full h-3.5 rounded-[3px] overflow-hidden flex border border-[#23201D]/20 mb-3"></div>
-
-          <!-- Flavor Tag Grid -->
-          <div id="preview-tags-grid" class="grid grid-cols-2 gap-1.5"></div>
-          <div id="preview-profile" class="mt-3 pt-2 border-t border-[#DCD7CD] text-[10px] text-[#514B44]"></div>
-          <p id="preview-description" class="mt-2 text-[11px] leading-5 text-[#514B44]"></p>
-
-          <!-- Card Footer -->
-          <div class="mt-4 pt-2 border-t border-dashed border-[#DCD7CD] flex items-center justify-between text-[10px] text-[#6E6962]">
-            <span class="font-serif-tc font-bold text-[#23201D]">咖啡風味速查</span>
-            <span class="font-mono-code tracking-wider">SPECIALTY COFFEE</span>
+            <div class="mag-card-copy">
+              <div class="mag-card-kicker">ORIGIN COFFEE · TASTING JOURNAL</div>
+              <h4 id="preview-bean-name" class="mag-card-bean-name">衣索比亞 耶加雪菲</h4>
+              <p id="preview-bean-meta" class="mag-card-origin">產區資訊尚未填寫</p>
+              <div class="mag-card-rule"></div>
+              <div class="mag-card-section-label"><span>FLAVOR NOTES / 風味標籤</span><span id="preview-count-label">0 NOTES</span></div>
+              <div id="preview-tags-grid" class="mag-card-tags"></div>
+              <div class="mag-card-score-row">
+                <div><div id="preview-overall-score" class="mag-card-score-number">3.0</div><div class="mag-card-score-caption">AVERAGE / 5</div></div>
+                <div id="preview-profile" class="mag-card-metrics"></div>
+              </div>
+              <p id="preview-description" class="mag-card-description">選取風味後，將在這裡呈現品飲描述。</p>
+              <div class="mag-card-footer"><strong>咖啡風味速查</strong><span>BREW · TASTE · REMEMBER</span></div>
+            </div>
           </div>
         </div>
+        <p class="text-center text-[10px] text-[#80684F]">輸出尺寸固定為 1080 × 1920 px，適合 Instagram 限時動態。</p>
       </div>
 
-      <!-- Modal Action Buttons -->
-      <div class="px-4 py-3 border-t border-[#DCD7CD] bg-[#FCFBF8] grid grid-cols-2 gap-2.5">
-        <button id="btn-copy-text" type="button" class="py-2.5 px-3 rounded-[4px] border border-[#23201D] bg-[#FCFBF8] hover:bg-[#EAE6DE] text-[#23201D] text-[12px] font-bold transition-colors">
-          複製風味描述
-        </button>
-        <button id="btn-download-png" type="button" class="py-2.5 px-3 rounded-[4px] border border-[#23201D] bg-[#23201D] hover:bg-[#3A3530] text-[#F7F5F0] text-[12px] font-bold transition-colors">
-          下載小卡 (PNG)
-        </button>
+      <div class="px-3 sm:px-4 py-3 border-t border-[#D8C5A5] bg-[#FBF8F1] grid grid-cols-2 gap-2">
+        <button id="btn-copy-text" type="button" class="min-h-[46px] px-3 rounded-[7px] border border-[#8A6841] bg-[#FBF8F1] hover:bg-[#F0E6D5] text-[#493426] text-[12px] font-bold transition-colors">複製品飲文字</button>
+        <button id="btn-download-png" type="button" class="min-h-[46px] px-3 rounded-[7px] border border-[#493426] bg-[#493426] hover:bg-[#5A4030] text-[#FFF9EF] text-[12px] font-bold transition-colors">分享 / 儲存小卡</button>
       </div>
     </div>
   </div>
@@ -2196,6 +2267,9 @@
       activeCatId: 'spices',
       activeSubId: 'brown_spice',
       rotationDeg: 0,
+      pointedNoteId: null,
+      pointedSubId: null,
+      pointedCatId: null,
       soundEnabled: true,
       capturedIds: (() => {
         try {
@@ -2215,11 +2289,59 @@
       return 180 - midAngle;
     }
 
+    function normalizeWheelAngle(angle) {
+      return ((angle % 360) + 360) % 360;
+    }
+
+    // Return the sector currently beneath the fixed left-side pointer.
+    // Arc ranges are contiguous and use [startAngle, endAngle) boundaries.
+    function findArcAtAngle(arcs, angle) {
+      const normalized = normalizeWheelAngle(angle);
+      const match = arcs.find(arc => normalized >= arc.startAngle && normalized < arc.endAngle);
+      if (match) return match;
+      return arcs.find(arc => Math.abs(normalized - arc.startAngle) < 1e-7) || arcs[0];
+    }
+
     // Initialize initial rotation to point straight at 褐色香料
     const initialSub = LEVEL2_ARCS.find(s => s.id === 'brown_spice');
     if (initialSub) {
       state.rotationDeg = targetAngleTo180(initialSub.midAngle);
     }
+
+    /**
+     * Keep the flavor under the fixed indicator synchronized with wheel rotation.
+     * The outer-ring note is the most precise selection; its parent category and
+     * subcategory drive the current focus when the user is inside a focused view.
+     */
+    function syncWheelPointerSelection(refresh = true) {
+      const indicatorAngle = normalizeWheelAngle(180 - state.rotationDeg);
+      const note = findArcAtAngle(LEVEL3_ARCS, indicatorAngle);
+      if (!note) return false;
+
+      let changed = false;
+      if (state.pointedNoteId !== note.id) {
+        state.pointedNoteId = note.id;
+        state.pointedSubId = note.subId;
+        state.pointedCatId = note.catId;
+        changed = true;
+      }
+
+      if (state.level === 1 && state.activeCatId !== note.catId) {
+        state.activeCatId = note.catId;
+        state.activeSubId = null;
+        changed = true;
+      } else if (state.level === 2 && (state.activeCatId !== note.catId || state.activeSubId !== note.subId)) {
+        state.activeCatId = note.catId;
+        state.activeSubId = note.subId;
+        changed = true;
+      }
+
+      if (changed && refresh) renderAll();
+      return changed;
+    }
+
+    // Establish the initial pointer highlight before the first render.
+    syncWheelPointerSelection(false);
 
     /**
      * Subtle Web Audio API Mechanical Click Sound
@@ -2491,9 +2613,17 @@
         }
 
         const isCaptured = ring === '3' && state.capturedIds.has(id);
+        const isPointerNote = ring === '3' && id === state.pointedNoteId;
+        const isPointerSub = ring === '2' && sub === state.pointedSubId;
+        const isPointerCat = ring === '1' && cat === state.pointedCatId;
         p.setAttribute('fill-opacity', isActive ? '1' : '0.28');
-        p.setAttribute('stroke', isCaptured ? '#23201D' : '#F7F5F0');
-        p.setAttribute('stroke-width', isCaptured ? '2.2' : (isActive && ring === '2' && state.level === 2 ? '2' : '1'));
+        p.setAttribute('stroke', isPointerNote || isPointerSub || isPointerCat
+          ? '#C49A50'
+          : (isCaptured ? '#23201D' : '#F7F5F0'));
+        p.setAttribute('stroke-width', isPointerNote ? '3.6'
+          : (isPointerSub ? '2.8'
+          : (isPointerCat ? '2.6'
+          : (isCaptured ? '2.2' : (isActive && ring === '2' && state.level === 2 ? '2' : '1')))));
       });
 
       updateWheelLabelOrientation();
@@ -2511,6 +2641,7 @@
           else isActive = sub === state.activeSubId;
         }
         t.setAttribute('opacity', isActive ? '1' : '0.32');
+        if (ring === '3') t.setAttribute('font-weight', t.dataset.id === state.pointedNoteId ? '800' : '600');
       });
     }
 
@@ -2532,6 +2663,7 @@
       state.activeCatId = catId;
       state.activeSubId = null;
       state.rotationDeg = targetAngleTo180(cat.midAngle);
+      syncWheelPointerSelection(false);
       playClickSound(540, 0.08);
       renderAll();
     }
@@ -2543,6 +2675,7 @@
       state.activeCatId = catId;
       state.activeSubId = subId;
       state.rotationDeg = targetAngleTo180(sub.midAngle);
+      syncWheelPointerSelection(false);
       playClickSound(640, 0.08);
       renderAll();
     }
@@ -2596,22 +2729,23 @@
 
       const activeCat = LEVEL1_ARCS.find(c => c.id === state.activeCatId);
       const activeSub = LEVEL2_ARCS.find(s => s.id === state.activeSubId);
+      const pointedNote = ALL_NOTES.find(n => n.id === state.pointedNoteId);
 
       if (state.level === 0) {
-        focusDot.style.backgroundColor = '#23201D';
-        focusLabel.textContent = '全景總覽 · 9大風味分類';
+        focusDot.style.backgroundColor = pointedNote ? pointedNote.color : '#23201D';
+        focusLabel.textContent = pointedNote ? `全景總覽 · 指針：${pointedNote.zh}` : '全景總覽 · 9大風味分類';
       } else if (state.level === 1 && activeCat) {
         focusDot.style.backgroundColor = activeCat.color;
-        focusLabel.textContent = `一級聚焦 · ${activeCat.zh}`;
+        focusLabel.textContent = `一級聚焦 · ${activeCat.zh}${pointedNote ? ` · 指針：${pointedNote.zh}` : ''}`;
       } else if (state.level === 2 && activeSub) {
         focusDot.style.backgroundColor = activeSub.color;
-        focusLabel.textContent = `二級聚焦 · ${activeSub.zh}`;
+        focusLabel.textContent = `二級聚焦 · ${activeSub.zh}${pointedNote ? ` · 指針：${pointedNote.zh}` : ''}`;
       }
 
       // Breadcrumbs
       const bc = document.getElementById('breadcrumb-bar');
       let bcHtml = `<button type="button" data-bc="0" class="px-1 py-0.5 whitespace-nowrap transition-colors ${state.level === 0 ? 'font-semibold text-[#23201D] border-b-2 border-[#23201D]' : 'text-[#6E6962] hover:text-[#23201D]'}">00 ALL</button>`;
-      if (activeCat) {
+      if (state.level > 0 && activeCat) {
         bcHtml += `<span class="text-[#C4BEB3]">/</span>`;
         bcHtml += `<button type="button" data-bc="1" class="px-1 py-0.5 whitespace-nowrap transition-colors ${state.level === 1 ? 'font-semibold text-[#23201D] border-b-2 border-[#23201D]' : 'text-[#6E6962] hover:text-[#23201D]'}">01 ${activeCat.zh}</button>`;
       }
@@ -2641,14 +2775,17 @@
         notesCount.textContent = `${String(LEVEL1_ARCS.length).padStart(2, '0')} GROUPS`;
         LEVEL1_ARCS.forEach(cat => {
           const card = document.createElement('button');
+          const pointed = cat.id === state.pointedCatId;
           card.type = 'button';
           card.className = 'text-left bg-[#FCFBF8] border border-[#23201D]/25 hover:border-[#23201D] rounded-[4px] overflow-hidden flex items-stretch shadow-sm active:scale-[0.98] transition-all';
+          if (pointed) { card.style.borderColor = '#C49A50'; card.style.borderWidth = '2px'; card.style.backgroundColor = '#F5EBD9'; }
           card.innerHTML = `
             <span class="w-1.5 shrink-0" style="background-color:${cat.color}"></span>
             <div class="p-2.5 min-w-0 flex-1">
               <div class="font-bold text-[14px] text-[#23201D] truncate">${cat.zh}</div>
               <div class="font-mono-code text-[10px] text-[#6E6962] uppercase tracking-wider truncate mt-0.5">${cat.en}</div>
             </div>
+            ${pointed ? '<span class="self-center mr-2 text-[10px] font-bold text-[#936B2E]">指針</span>' : ''}
           `;
           card.addEventListener('click', () => focusCategory(cat.id));
           grid.appendChild(card);
@@ -2660,32 +2797,37 @@
         notesCount.textContent = `${String(subs.length).padStart(2, '0')} SUBS`;
         subs.forEach(sub => {
           const card = document.createElement('button');
+          const pointed = sub.id === state.pointedSubId;
           card.type = 'button';
           card.className = 'text-left bg-[#FCFBF8] border border-[#23201D]/25 hover:border-[#23201D] rounded-[4px] overflow-hidden flex items-stretch shadow-sm active:scale-[0.98] transition-all';
+          if (pointed) { card.style.borderColor = '#C49A50'; card.style.borderWidth = '2px'; card.style.backgroundColor = '#F5EBD9'; }
           card.innerHTML = `
             <span class="w-1.5 shrink-0" style="background-color:${sub.color}"></span>
             <div class="p-2.5 min-w-0 flex-1">
               <div class="font-bold text-[14px] text-[#23201D] truncate">${sub.zh}</div>
               <div class="font-mono-code text-[10px] text-[#6E6962] uppercase tracking-wider truncate mt-0.5">${sub.en}</div>
             </div>
+            ${pointed ? '<span class="self-center mr-2 text-[10px] font-bold text-[#936B2E]">指針</span>' : ''}
           `;
           card.addEventListener('click', () => focusSubcategory(sub.catId, sub.id));
           grid.appendChild(card);
         });
       } else if (state.level === 2 && activeSub) {
         badge.textContent = '03';
-        prompt.textContent = '最接近哪種具體風味？';
+        prompt.textContent = pointedNote ? `最接近哪種具體風味？指針：${pointedNote.zh}` : '最接近哪種具體風味？';
         const notes = ALL_NOTES.filter(n => n.subId === activeSub.id);
         notesCount.textContent = `${String(notes.length).padStart(2, '0')} NOTES`;
         notes.forEach(note => {
           const selected = state.capturedIds.has(note.id);
+          const pointed = state.pointedNoteId === note.id;
           const card = document.createElement('button');
           card.type = 'button';
           card.className = `text-left rounded-[4px] overflow-hidden flex items-stretch shadow-sm active:scale-[0.98] transition-all border ${
             selected
               ? 'bg-[#23201D] border-[#23201D] text-[#F7F5F0]'
-              : 'bg-[#FCFBF8] border-[#23201D]/25 hover:border-[#23201D] text-[#23201D]'
+              : (pointed ? 'bg-[#F5EBD9] border-[#C49A50] text-[#23201D]' : 'bg-[#FCFBF8] border-[#23201D]/25 hover:border-[#23201D] text-[#23201D]')
           }`;
+          if (pointed) { card.style.borderColor = '#C49A50'; card.style.borderWidth = '2px'; }
           card.innerHTML = `
             <span class="w-1.5 shrink-0" style="background-color:${note.color}"></span>
             <div class="p-2.5 min-w-0 flex-1 flex items-center justify-between gap-1">
@@ -2693,6 +2835,7 @@
                 <div class="font-bold text-[14px] truncate">${note.zh}</div>
                 <div class="font-mono-code text-[10px] uppercase tracking-wider truncate mt-0.5 ${selected ? 'text-[#DCD7CD]' : 'text-[#6E6962]'}">${note.en}</div>
               </div>
+              ${pointed ? '<span class="text-[#936B2E] bg-[#E8D5B4] px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold shrink-0">指針</span>' : ''}
               ${selected ? '<span class="text-[#EBB40F] font-bold text-[14px] shrink-0">✓</span>' : ''}
             </div>
           `;
@@ -2760,9 +2903,9 @@
       const low = profileIds.filter(k => ratings[k] <= 2).map(k => PROFILE_LABELS[k]);
       if (!notes.length) return '先從風味輪選取具體風味，並調整評分，即可產生品飲描述。';
       let line = `風味以${names.join('、')}為主`;
-      if (profile.length) line += `，整體呈現較突出的${profile.join('、')}`;
-      if (low.length) line += `，${low.join('、')}表現較輕柔`;
-      return line + '，建議依實際品飲感受再作微調。';
+      if (profile.length) line += `，${profile.join('、')}表現較突出`;
+      if (low.length) line += `${profile.length ? '；' : '，'}${low.join('、')}相對輕柔`;
+      return line + '。';
     }
     function drawRadar() {
       const cx=110, cy=88, maxR=62;
@@ -2905,6 +3048,7 @@
       state.rotationDeg = startRot - delta * 0.42;
       rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
       updateWheelLabelOrientation();
+      syncWheelPointerSelection();
 
       const currentStep = Math.round(state.rotationDeg / 14);
       if (currentStep !== lastTickStep) {
@@ -2969,6 +3113,7 @@
       state.rotationDeg -= e.deltaY * 0.18;
       rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
       updateWheelLabelOrientation();
+      syncWheelPointerSelection();
       const currentStep = Math.round(state.rotationDeg / 14);
       if (currentStep !== lastTickStep) {
         lastTickStep = currentStep;
@@ -3024,7 +3169,13 @@
      */
     const modal = document.getElementById('card-modal');
     const inputBean = document.getElementById('input-bean-name');
+    const inputOrigin = document.getElementById('input-origin-name');
     const inputBrew = document.getElementById('input-brew-note');
+    const cardPhotoInput = document.getElementById('card-photo-input');
+    const previewPhoto = document.getElementById('preview-photo');
+    const previewPhotoPlaceholder = document.getElementById('preview-photo-placeholder');
+    const removePhotoButton = document.getElementById('btn-remove-card-photo');
+    let cardPhotoObjectUrl = null;
 
     function getSelectedNotesArray() {
       return Array.from(state.capturedIds)
@@ -3042,38 +3193,82 @@
       return `${y}.${m}.${day}`;
     }
 
+    function getOverallRating() {
+      const values = profileIds.map(key => Number(state.profileRatings[key] || 3));
+      return values.reduce((sum, value) => sum + value, 0) / values.length;
+    }
+
     function updateModalPreview() {
       const notes = getSelectedNotesArray();
       const beanName = inputBean.value.trim() || '精品咖啡豆款';
-      const brewNote = inputBrew.value.trim();
+      const originName = inputOrigin.value.trim();
+      const processName = wb.process.value !== '未記錄' ? wb.process.value : '';
+      const roastName = wb.roast.value !== '未記錄' ? wb.roast.value : '';
+      const supportingMeta = [originName, processName, roastName].filter(Boolean).join('  ·  ') || '產區資訊尚未填寫';
 
       document.getElementById('preview-bean-name').textContent = beanName;
-      document.getElementById('preview-brew-note').textContent = brewNote;
-      document.getElementById('preview-bean-meta').textContent = [wb.origin.value, wb.process.value !== '未記錄' ? wb.process.value : '', wb.roast.value !== '未記錄' ? wb.roast.value : ''].filter(Boolean).join(' · ');
+      document.getElementById('preview-bean-meta').textContent = supportingMeta;
       document.getElementById('preview-date').textContent = getFormattedDate();
       document.getElementById('preview-count-label').textContent = `${notes.length} NOTES`;
-
-      const bar = document.getElementById('preview-color-bar');
-      bar.innerHTML = notes.map(n => `<div class="h-full flex-1" style="background-color:${n.color}"></div>`).join('');
+      document.getElementById('preview-overall-score').textContent = getOverallRating().toFixed(1);
 
       const grid = document.getElementById('preview-tags-grid');
-      grid.innerHTML = notes.map(n => `
-        <div class="flex items-center gap-2 border border-[#DCD7CD] rounded-[4px] px-2 py-1.5 bg-[#F7F5F0]">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${n.color}"></span>
-          <div class="min-w-0 leading-tight">
-            <div class="text-[12px] font-bold text-[#23201D] truncate">${n.zh} · 強度 ${state.noteIntensity[n.id]||3}/5</div>
-            <div class="font-mono-code text-[9px] text-[#6E6962] uppercase truncate">${n.en}</div>
-          </div>
-        </div>
+      const visibleNotes = notes.slice(0, 8);
+      grid.innerHTML = visibleNotes.map(n => `
+        <span class="mag-card-tag"><i class="mag-card-tag-dot" style="background:${n.color}"></i>${escapeHTML(n.zh)} <span>${state.noteIntensity[n.id] || 3}/5</span></span>
+      `).join('') + (notes.length > visibleNotes.length ? `<span class="mag-card-tag">＋${notes.length - visibleNotes.length} MORE</span>` : '');
+
+      document.getElementById('preview-profile').innerHTML = profileIds.map(key => `
+        <div class="mag-card-metric"><b>${PROFILE_LABELS[key]}</b><span>${Number(state.profileRatings[key] || 3)}/5</span></div>
       `).join('');
-      document.getElementById('preview-profile').textContent = `酸質 ${state.profileRatings.acidity}/5　甜感 ${state.profileRatings.sweetness}/5　苦味 ${state.profileRatings.bitterness}/5　醇厚度 ${state.profileRatings.body}/5`;
       document.getElementById('preview-description').textContent = buildFlavorDescription();
+      previewPhoto.hidden = !previewPhoto.src;
+      previewPhotoPlaceholder.hidden = Boolean(previewPhoto.src);
     }
+
+    document.getElementById('btn-choose-card-photo').addEventListener('click', () => cardPhotoInput.click());
+    cardPhotoInput.addEventListener('change', () => {
+      const file = cardPhotoInput.files && cardPhotoInput.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('請選擇圖片檔案');
+        cardPhotoInput.value = '';
+        return;
+      }
+      if (cardPhotoObjectUrl) URL.revokeObjectURL(cardPhotoObjectUrl);
+      cardPhotoObjectUrl = URL.createObjectURL(file);
+      previewPhoto.onload = () => {
+        previewPhoto.hidden = false;
+        previewPhotoPlaceholder.hidden = true;
+        removePhotoButton.hidden = false;
+        updateModalPreview();
+        showToast('咖啡照片已加入小卡');
+      };
+      previewPhoto.onerror = () => {
+        previewPhoto.hidden = true;
+        previewPhotoPlaceholder.hidden = false;
+        removePhotoButton.hidden = true;
+        showToast('這張圖片無法讀取，請改選 JPG、PNG 或 WebP');
+      };
+      previewPhoto.src = cardPhotoObjectUrl;
+    });
+    removePhotoButton.addEventListener('click', () => {
+      previewPhoto.removeAttribute('src');
+      previewPhoto.hidden = true;
+      previewPhotoPlaceholder.hidden = false;
+      removePhotoButton.hidden = true;
+      cardPhotoInput.value = '';
+      if (cardPhotoObjectUrl) URL.revokeObjectURL(cardPhotoObjectUrl);
+      cardPhotoObjectUrl = null;
+      updateModalPreview();
+      showToast('已移除照片');
+    });
 
     document.getElementById('btn-generate-card').addEventListener('click', () => {
       if (state.capturedIds.size === 0) return;
       playClickSound(680, 0.08);
       inputBean.value = wb.bean.value || inputBean.value;
+      inputOrigin.value = wb.origin.value || inputOrigin.value;
       inputBrew.value = [wb.brew.value, wb.brewNotes.value].filter(Boolean).join(' · ');
       updateModalPreview();
       modal.classList.remove('hidden');
@@ -3097,16 +3292,18 @@
     });
 
     inputBean.addEventListener('input', updateModalPreview);
+    inputOrigin.addEventListener('input', updateModalPreview);
     inputBrew.addEventListener('input', updateModalPreview);
 
     // Copy formatted flavor description to clipboard
     document.getElementById('btn-copy-text').addEventListener('click', () => {
       const notes = getSelectedNotesArray();
       const beanName = inputBean.value.trim() || '精品咖啡豆款';
+      const originName = inputOrigin.value.trim();
       const brewNote = inputBrew.value.trim();
-      const noteText = notes.map(n => `${n.zh} (${n.en})`).join('、');
       const lines = [
         `☕ ${beanName}`,
+        originName ? `產區：${originName}` : null,
         brewNote ? `沖煮備註：${brewNote}` : null,
         `風味筆記：${notes.map(n => `${n.zh} (強度 ${state.noteIntensity[n.id]||3}/5)`).join('、')}`,
         `整體評分：酸質 ${state.profileRatings.acidity}/5、甜感 ${state.profileRatings.sweetness}/5、苦味 ${state.profileRatings.bitterness}/5、醇厚度 ${state.profileRatings.body}/5`,
@@ -3142,156 +3339,312 @@
       }
     });
 
-    // Export Tasting Card as PNG using HTML5 Canvas
+    // Export a 1080 × 1920 (9:16) Instagram Story Specialty Coffee Card.
     document.getElementById('btn-download-png').addEventListener('click', () => {
       const notes = getSelectedNotesArray();
       if (notes.length === 0) return;
+      if (previewPhoto.src && !previewPhoto.complete) {
+        showToast('照片載入中，請稍後再分享');
+        return;
+      }
 
       const beanName = inputBean.value.trim() || '精品咖啡豆款';
-      const brewNote = inputBrew.value.trim();
+      const originName = inputOrigin.value.trim();
       const dateStr = getFormattedDate();
-
+      const processName = wb.process.value !== '未記錄' ? wb.process.value : '';
+      const roastName = wb.roast.value !== '未記錄' ? wb.roast.value : '';
+      const beanMeta = [originName, processName, roastName].filter(Boolean).join('  ·  ') || '產區資訊尚未填寫';
       const canvas = document.getElementById('export-canvas');
       const ctx = canvas.getContext('2d');
-
-      const width = 760;
-      const rows = Math.ceil(notes.length / 2);
-      const beanMeta = [wb.origin.value, wb.process.value !== '未記錄' ? wb.process.value : '', wb.roast.value !== '未記錄' ? wb.roast.value : ''].filter(Boolean).join(' · ');
-      const height = 460 + rows * 76 + (brewNote ? 30 : 0) + (beanMeta ? 24 : 0);
-
+      const width = 1080;
+      const height = 1920;
       canvas.width = width;
       canvas.height = height;
 
-      // Outer paper bg
-      ctx.fillStyle = '#F7F5F0';
-      ctx.fillRect(0, 0, width, height);
-
-      // Card container
-      const pad = 40;
-      const cw = width - pad * 2;
-      const ch = height - pad * 2;
-      ctx.fillStyle = '#FCFBF8';
-      ctx.fillRect(pad, pad, cw, ch);
-      ctx.strokeStyle = '#23201D';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(pad, pad, cw, ch);
-
-      // Header text
-      let y = pad + 44;
-      ctx.fillStyle = '#6E6962';
-      ctx.font = '600 16px "IBM Plex Mono", monospace';
-      ctx.fillText('TASTING NOTE CARD', pad + 36, y);
-
-      ctx.textAlign = 'right';
-      ctx.fillText(dateStr, width - pad - 36, y);
-      ctx.textAlign = 'left';
-
-      y += 46;
-      ctx.fillStyle = '#23201D';
-      ctx.font = '700 34px "Noto Serif TC", sans-serif';
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(pad + 36, y - 38, cw - 190, 46);
-      ctx.clip();
-      ctx.fillText(beanName, pad + 36, y);
-      ctx.restore();
-
-      ctx.textAlign = 'right';
-      ctx.font = '600 18px "IBM Plex Mono", monospace';
-      ctx.fillText(`${notes.length} NOTES`, width - pad - 36, y - 4);
-      ctx.textAlign = 'left';
-
-      if (beanMeta) {
-        y += 27;
-        ctx.fillStyle = '#6E6962';
-        ctx.font = '400 16px "Noto Sans TC", sans-serif';
-        ctx.fillText(beanMeta, pad + 36, y);
-      }
-      if (brewNote) {
-        y += 27;
-        ctx.fillStyle = '#6E6962';
-        ctx.font = '400 16px "Noto Sans TC", sans-serif';
-        ctx.fillText(brewNote, pad + 36, y);
-      }
-
-      // Color bar
-      y += 32;
-      const barW = cw - 72;
-      const segW = barW / notes.length;
-      notes.forEach((n, i) => {
-        ctx.fillStyle = n.color;
-        ctx.fillRect(pad + 36 + i * segW, y, segW + 0.5, 22);
-      });
-      ctx.strokeStyle = 'rgba(35,32,29,0.2)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(pad + 36, y, barW, 22);
-
-      // Notes Grid
-      y += 48;
-      const gap = 16;
-      const boxW = (barW - gap) / 2;
-      const boxH = 60;
-
-      notes.forEach((n, i) => {
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        const bx = pad + 36 + col * (boxW + gap);
-        const by = y + row * (boxH + gap);
-
-        ctx.fillStyle = '#F7F5F0';
-        ctx.fillRect(bx, by, boxW, boxH);
-        ctx.strokeStyle = '#DCD7CD';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(bx, by, boxW, boxH);
-
-        // Color dot
-        ctx.fillStyle = n.color;
+      const colors = {
+        cream: '#F4EDE1', paper: '#FBF8F1', espresso: '#3D2B20', muted: '#80684F',
+        caramel: '#A87532', gold: '#B89460', line: '#D9C8AA', pale: '#F0E6D5', white: '#FFF9EF'
+      };
+      const roundRect = (x, y, w, h, r) => {
         ctx.beginPath();
-        ctx.arc(bx + 22, by + boxH / 2, 7, 0, Math.PI * 2);
-        ctx.fill();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
+        else {
+          const radius = Math.min(r, w / 2, h / 2);
+          ctx.moveTo(x + radius, y);
+          ctx.arcTo(x + w, y, x + w, y + h, radius);
+          ctx.arcTo(x + w, y + h, x, y + h, radius);
+          ctx.arcTo(x, y + h, x, y, radius);
+          ctx.arcTo(x, y, x + w, y, radius);
+          ctx.closePath();
+        }
+      };
+      const drawWrappedText = (text, x, y, maxWidth, lineHeight, maxLines = 2) => {
+        const chars = Array.from(String(text || ''));
+        const lines = [];
+        let line = '';
+        for (const ch of chars) {
+          const test = line + ch;
+          if (line && ctx.measureText(test).width > maxWidth) {
+            lines.push(line);
+            line = ch;
+            if (lines.length === maxLines) break;
+          } else line = test;
+        }
+        if (lines.length < maxLines && line) lines.push(line);
+        const consumed = lines.join('').length;
+        if (consumed < chars.length && lines.length) {
+          let last = lines[lines.length - 1];
+          while (last && ctx.measureText(last + '…').width > maxWidth) last = Array.from(last).slice(0, -1).join('');
+          lines[lines.length - 1] = last + '…';
+        }
+        lines.forEach((lineText, index) => ctx.fillText(lineText, x, y + index * lineHeight));
+        return lines.length;
+      };
+      const drawImageCover = (img, x, y, w, h) => {
+        const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const sw = w / scale;
+        const sh = h / scale;
+        const sx = (img.naturalWidth - sw) / 2;
+        const sy = (img.naturalHeight - sh) / 2;
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      };
+      const countWrappedLines = (text, maxWidth, maxLines = 2) => {
+        let line = '', count = 1;
+        for (const ch of Array.from(String(text || ''))) {
+          if (line && ctx.measureText(line + ch).width > maxWidth) {
+            count++;
+            line = ch;
+            if (count >= maxLines) break;
+          } else line += ch;
+        }
+        return Math.min(count, maxLines);
+      };
 
-        // ZH & EN text
-        ctx.fillStyle = '#23201D';
-        ctx.font = '700 20px "Noto Sans TC", sans-serif';
-        ctx.fillText(n.zh, bx + 42, by + 27);
+      // Type scale and content density are designed for a phone's full-screen Story canvas.
+      ctx.font = '700 64px "Noto Serif TC", "Songti TC", serif';
+      const titleLineEstimate = countWrappedLines(beanName, 928, 2);
+      const tagsToDraw = notes.slice(0, notes.length > 9 ? 8 : 9).map(n => ({
+        label:n.zh, en:n.en, color:n.color, intensity:state.noteIntensity[n.id] || 3
+      }));
+      if (notes.length > 9) tagsToDraw.push({ label:`＋${notes.length - 8} 款`, en:'MORE FLAVORS', color:colors.gold, intensity:null });
+      const tagRows = Math.max(1, Math.ceil(tagsToDraw.length / 3));
 
-        ctx.fillStyle = '#6E6962';
-        ctx.font = '500 13px "IBM Plex Mono", monospace';
-        ctx.fillText(n.en.toUpperCase() + ` · ${state.noteIntensity[n.id]||3}/5`, bx + 42, by + 46);
-      });
+      // Warm paper stock and a fine double-line frame.
+      ctx.fillStyle = colors.cream;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = colors.paper;
+      ctx.fillRect(35, 35, width - 70, height - 70);
+      ctx.strokeStyle = colors.gold;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(25, 25, width - 50, height - 50);
+      ctx.strokeStyle = '#E4D6C0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(43, 43, width - 86, height - 86);
 
-      // Overall profile and generated tasting description
-      let infoY = y + rows * (boxH + gap) + 18;
-      ctx.fillStyle = '#23201D';
-      ctx.font = '700 17px "Noto Sans TC", sans-serif';
-      ctx.fillText(`酸質 ${state.profileRatings.acidity}/5　甜感 ${state.profileRatings.sweetness}/5　苦味 ${state.profileRatings.bitterness}/5　醇厚度 ${state.profileRatings.body}/5`, pad + 36, infoY);
-      infoY += 28;
-      ctx.fillStyle = '#6E6962';
-      ctx.font = '400 16px "Noto Sans TC", sans-serif';
-      const desc = buildFlavorDescription();
-      const maxChars = 38;
-      for (let i=0; i<desc.length; i+=maxChars) { ctx.fillText(desc.slice(i,i+maxChars), pad+36, infoY); infoY += 23; }
-
-      // Footer
-      const fy = height - pad - 28;
-      ctx.fillStyle = '#23201D';
-      ctx.font = '700 18px "Noto Serif TC", sans-serif';
-      ctx.fillText('咖啡風味速查', pad + 36, fy);
-
+      // Masthead.
+      ctx.fillStyle = colors.caramel;
+      ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('THE COFFEE JOURNAL', 76, 205);
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#6E6962';
-      ctx.font = '500 15px "IBM Plex Mono", monospace';
-      ctx.fillText('SPECIALTY COFFEE ROASTERY', width - pad - 36, fy);
+      ctx.fillStyle = colors.muted;
+      ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText(dateStr, 1004, 205);
       ctx.textAlign = 'left';
 
-      // Trigger download
-      const link = document.createElement('a');
-      const safeBeanName = beanName.replace(/[\\\\/:*?""<>|]/g, '_').slice(0, 50) || '精品咖啡豆款';
-      link.download = `咖啡風味小卡_${safeBeanName}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      playClickSound(800, 0.08);
-      showToast('已下載風味小卡 PNG');
+      // Full-width coffee photo.
+      const photoX = 76, photoY = 240, photoW = 928, photoH = 430;
+      roundRect(photoX, photoY, photoW, photoH, 10);
+      ctx.save();
+      ctx.clip();
+      if (previewPhoto.src && previewPhoto.complete && previewPhoto.naturalWidth) {
+        drawImageCover(previewPhoto, photoX, photoY, photoW, photoH);
+      } else {
+        const gradient = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
+        gradient.addColorStop(0, '#E9D9BF');
+        gradient.addColorStop(.55, '#D7BD96');
+        gradient.addColorStop(1, '#B78B58');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(photoX, photoY, photoW, photoH);
+        ctx.strokeStyle = 'rgba(78,53,32,.18)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 9; i++) {
+          ctx.beginPath();
+          ctx.ellipse(photoX + 464, photoY + 205, 90 + i * 16, 48 + i * 9, -.18, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(61,43,32,.78)';
+        ctx.font = '700 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('YOUR COFFEE MOMENT', photoX + photoW / 2, photoY + 236);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore();
+      roundRect(photoX + photoW - 292, photoY + photoH - 52, 272, 34, 4);
+      ctx.fillStyle = 'rgba(61,43,32,.80)';
+      ctx.fill();
+      ctx.fillStyle = colors.white;
+      ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('SINGLE ORIGIN  /  TASTING', photoX + photoW - 156, photoY + photoH - 29);
+      ctx.textAlign = 'left';
+
+      // Coffee identity and origin.
+      const kickerY = photoY + photoH + 50;
+      ctx.fillStyle = colors.caramel;
+      ctx.font = '700 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('ORIGIN COFFEE  ·  TASTING JOURNAL', 76, kickerY);
+      ctx.fillStyle = colors.espresso;
+      ctx.font = '700 64px "Noto Serif TC", "Songti TC", serif';
+      const titleY = kickerY + 76;
+      const titleLines = drawWrappedText(beanName, 76, titleY, 928, 76, 2);
+      const metaY = titleY + titleLines * 76 + 18;
+      ctx.fillStyle = colors.muted;
+      ctx.font = '500 24px "Noto Sans TC", sans-serif';
+      drawWrappedText(beanMeta, 76, metaY, 928, 34, 1);
+
+      // Flavor chips: three columns, generous type, maximum three rows.
+      const flavorHeadingY = metaY + 82;
+      ctx.fillStyle = colors.espresso;
+      ctx.font = '700 21px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('FLAVOR NOTES  /  風味標籤', 76, flavorHeadingY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = colors.muted;
+      ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText(`${notes.length} NOTES`, 1004, flavorHeadingY);
+      ctx.textAlign = 'left';
+
+      const tagY = flavorHeadingY + 30;
+      const tagGapX = 14, tagGapY = 12, tagW = (928 - tagGapX * 2) / 3, tagH = 64;
+      tagsToDraw.forEach((tag, index) => {
+        const col = index % 3, row = Math.floor(index / 3);
+        const x = 76 + col * (tagW + tagGapX);
+        const y = tagY + row * (tagH + tagGapY);
+        roundRect(x, y, tagW, tagH, 6);
+        ctx.fillStyle = '#FBF7EF';
+        ctx.fill();
+        ctx.strokeStyle = colors.line;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = tag.color;
+        ctx.beginPath();
+        ctx.arc(x + 21, y + tagH / 2, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = colors.espresso;
+        ctx.font = '700 24px "Noto Sans TC", sans-serif';
+        ctx.fillText(tag.label, x + 39, y + 29);
+        ctx.fillStyle = colors.muted;
+        ctx.font = '500 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(tag.intensity ? `${tag.en.toUpperCase()} · ${tag.intensity}/5` : tag.en, x + 39, y + 52);
+      });
+
+      // Overall rating and tasting dimensions.
+      const scoreHeadingY = tagY + tagRows * (tagH + tagGapY) + 28;
+      ctx.fillStyle = colors.espresso;
+      ctx.font = '700 21px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('TASTING PROFILE  /  品飲評分', 76, scoreHeadingY);
+      const scoreBoxY = scoreHeadingY + 20;
+      roundRect(76, scoreBoxY, 928, 118, 7);
+      ctx.fillStyle = colors.pale;
+      ctx.fill();
+      ctx.strokeStyle = colors.line;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      const overall = getOverallRating();
+      ctx.fillStyle = '#8A5D26';
+      ctx.font = '700 50px "Noto Serif TC", Georgia, serif';
+      ctx.fillText(overall.toFixed(1), 100, scoreBoxY + 61);
+      ctx.fillStyle = colors.muted;
+      ctx.font = '600 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('AVERAGE / 5', 100, scoreBoxY + 89);
+      const metricStartX = 300;
+      const metricWidth = 170;
+      profileIds.forEach((key, index) => {
+        const x = metricStartX + index * metricWidth;
+        if (index > 0) {
+          ctx.strokeStyle = '#D8C5A5';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x - 14, scoreBoxY + 19);
+          ctx.lineTo(x - 14, scoreBoxY + 99);
+          ctx.stroke();
+        }
+        ctx.fillStyle = colors.muted;
+        ctx.font = '600 20px "Noto Sans TC", sans-serif';
+        ctx.fillText(PROFILE_LABELS[key], x, scoreBoxY + 51);
+        ctx.fillStyle = colors.caramel;
+        ctx.font = '700 26px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(`${Number(state.profileRatings[key] || 3)}/5`, x, scoreBoxY + 84);
+      });
+
+      // Clear, readable tasting description.
+      const descriptionHeadingY = scoreBoxY + 154;
+      ctx.fillStyle = colors.caramel;
+      ctx.font = '700 19px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('TASTING IMPRESSION  /  品飲描述', 76, descriptionHeadingY);
+      ctx.fillStyle = '#5E4A38';
+      ctx.font = '400 27px "Noto Sans TC", sans-serif';
+      const descriptionLines = drawWrappedText(buildFlavorDescription(), 76, descriptionHeadingY + 43, 928, 36, 2);
+
+      // Quiet editorial footer; keep it clear of the phone Story UI areas.
+      ctx.strokeStyle = colors.line;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const footerLineY = Math.min(1610, descriptionHeadingY + 43 + (descriptionLines - 1) * 36 + 55);
+      ctx.moveTo(76, footerLineY);
+      ctx.lineTo(1004, footerLineY);
+      ctx.stroke();
+      ctx.fillStyle = colors.espresso;
+      ctx.font = '700 23px "Noto Serif TC", "Songti TC", serif';
+      ctx.fillText('咖啡風味速查', 76, footerLineY + 38);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = colors.muted;
+      ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText('BREW  ·  TASTE  ·  REMEMBER', 1004, footerLineY + 38);
+      ctx.textAlign = 'left';
+
+      // Native mobile share remains the primary path; unsupported browsers download the PNG.
+      const safeBeanName = beanName.replace(/[\\/:*?"<>|]/g, '_').slice(0, 50) || '精品咖啡豆款';
+      const fileName = `咖啡風味小卡_${safeBeanName}.png`;
+      const dataUrl = canvas.toDataURL('image/png');
+      const downloadFallback = (message) => {
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = dataUrl;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        playClickSound(800, 0.08);
+        showToast(message || '已產生 PNG；可至下載項目儲存圖片');
+      };
+
+      const isMobileDevice = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+      if (isMobileDevice && typeof navigator.share === 'function' && typeof window.File === 'function') {
+        try {
+          const base64 = dataUrl.split(',')[1];
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          const pngFile = new File([bytes], fileName, { type: 'image/png' });
+          if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pngFile] })) {
+            navigator.share({ files: [pngFile], title: '精品咖啡品飲小卡', text: '我的咖啡品飲紀錄' }).then(() => {
+              playClickSound(800, 0.08);
+              showToast('已開啟手機分享選單，可分享到限時動態或儲存影像');
+            }).catch((err) => {
+              if (err && err.name === 'AbortError') return;
+              console.warn('Native image sharing failed:', err);
+              downloadFallback('無法開啟分享選單，已改為下載 PNG');
+            });
+            return;
+          }
+        } catch (err) {
+          console.warn('Preparing image for native sharing failed:', err);
+        }
+        downloadFallback('此瀏覽器不支援直接分享圖片，已下載 PNG；可再儲存至相簿');
+        return;
+      }
+      downloadFallback('已下載 1080 × 1920 限時動態 PNG 小卡');
     });
 
     // Re-evaluate responsive wheel geometry after device rotation / browser viewport changes.
@@ -3306,6 +3659,9 @@
     }
 
     // Boot
+    previewPhoto.hidden = true;
+    previewPhotoPlaceholder.hidden = false;
+    removePhotoButton.hidden = true;
     updateStorageStatus();
     buildWheelSVG();
     renderAll();
