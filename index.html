@@ -1740,8 +1740,9 @@
         </div>
 
         <div class="workbench-card p-3 space-y-2.5">
-          <div class="flex items-center justify-between"><h4 class="text-[13px] font-bold">風味描述建議</h4><span class="text-[10px] text-[#6E6962]">依評分自動整理</span></div>
-          <p id="auto-description" class="text-[12px] leading-6 text-[#514B44]">選取風味並完成評分後，這裡會產生品飲描述。</p>
+          <div class="flex items-center justify-between"><h4 class="text-[13px] font-bold">專業品飲描述建議</h4><span class="text-[10px] text-[#6E6962]">依風味強度與感官評分整理</span></div>
+          <p id="auto-description" class="text-[12px] leading-6 text-[#514B44]">選取風味並完成評分後，這裡會依香氣／風味、滋味結構與醇厚度整理描述。</p>
+          <p class="text-[10px] leading-5 text-[#8E887F]">用語架構參考：<a href="https://worldcoffeeresearch.org/resources/sensory-lexicon" target="_blank" rel="noopener" class="underline">WCR Sensory Lexicon</a> · <a href="https://sca.coffee/value-assessment" target="_blank" rel="noopener" class="underline">SCA Coffee Value Assessment</a>。描述只整理已選風味與已填評分，不推定未評估的感官項目。</p>
           <div class="grid grid-cols-2 gap-2">
             <button id="btn-save-record" type="button" class="workbench-action bg-[#23201D] text-[#F7F5F0]">儲存品飲紀錄</button>
             <button id="btn-save-bean" type="button" class="workbench-action bg-[#FCFBF8] text-[#23201D]">收藏這款咖啡豆</button>
@@ -2478,7 +2479,7 @@
     const wheelPathNodes = [];
     const wheelTextNodes = [];
     const wheelPathIndex = { note:new Map(), sub:new Map(), cat:new Map() };
-    const wheelTextIndex = { note:new Map() };
+    const wheelTextIndex = { note:new Map(), category:new Map() };
     const wheelNoteGroupIndex = new Map();
     const wheelNoteGroupsInOrder = [];
     const flavorCardIndex = new Map();
@@ -2515,7 +2516,7 @@
       wheelPathNodes.length = 0;
       wheelTextNodes.length = 0;
       wheelPathIndex.note.clear(); wheelPathIndex.sub.clear(); wheelPathIndex.cat.clear();
-      wheelTextIndex.note.clear();
+      wheelTextIndex.note.clear(); wheelTextIndex.category.clear();
       wheelNoteGroupIndex.clear();
       wheelNoteGroupsInOrder.length = 0;
       wheelRing2AnchorEl = null;
@@ -2694,11 +2695,14 @@
           'data-angle': cat.midAngle.toFixed(2),
           'data-x': pos.x.toFixed(1),
           'data-y': pos.y.toFixed(1),
+          'data-base-x': pos.x.toFixed(1),
+          'data-base-y': pos.y.toFixed(1),
           'data-ring': '1',
           'data-cat': cat.id
         });
         txt.textContent = cat.zh;
         wheelTextNodes.push(txt);
+        wheelTextIndex.category.set(cat.id, txt);
         txt.dataset.flipped = '';
         g.appendChild(txt);
         rotorEl.appendChild(g);
@@ -2770,12 +2774,90 @@
       }
     }
 
+    // Correct only the six major category titles called out in mobile review.
+    // Use each rendered text box's actual centre and the category arc's own midpoint.
+    // The wheel hub, radii, arc angles, colors and all desktop coordinates stay unchanged.
+    const MOBILE_MAJOR_CATEGORY_LABELS = new Set([
+      'fruity', 'floral', 'sweet', 'nutty_cocoa', 'spices', 'roasted'
+    ]);
+    function centerMobileMajorCategoryLabels() {
+      const isMobileLayout = window.matchMedia('(max-width:640px), (pointer:coarse)').matches;
+      for (const id of MOBILE_MAJOR_CATEGORY_LABELS) {
+        const txt = wheelTextIndex.category.get(id);
+        if (!txt) continue;
+        if (!isMobileLayout && txt.dataset.mobileCentered !== '1') continue;
+
+        const baseXText = txt.dataset.baseX;
+        const baseYText = txt.dataset.baseY;
+        const baseX = Number(baseXText);
+        const baseY = Number(baseYText);
+        let x = baseX;
+        let y = baseY;
+
+        if (isMobileLayout) {
+          // The visual centre of an annular sector is its area centroid, not the
+          // arithmetic mean of the inner/outer radii. Sector angles vary widely
+          // (e.g. Fruity vs Floral), so each major label needs its own radial centre.
+          const category = LEVEL1_ARCS.find(item => item.id === id);
+          let targetX = baseX;
+          let targetY = baseY;
+          if (category) {
+            const delta = (category.endAngle - category.startAngle) * Math.PI / 180;
+            const radialMoment = (R1_OUT ** 3 - R1_IN ** 3) / (R1_OUT ** 2 - R1_IN ** 2);
+            const centroidRadius = delta > 0
+              ? (4 * Math.sin(delta / 2) / (3 * delta)) * radialMoment
+              : (R1_IN + R1_OUT) / 2;
+            const centroid = polarToCartesian(centroidRadius, category.midAngle);
+            targetX = centroid.x;
+            targetY = centroid.y;
+          }
+
+          txt.setAttribute('dominant-baseline', 'middle');
+          txt.setAttribute('x', targetX.toFixed(3));
+          txt.setAttribute('y', targetY.toFixed(3));
+          try {
+            const box = txt.getBBox();
+            if (box && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
+              // Centre the actual rendered glyph box on this sector's own area centroid.
+              x = targetX - ((box.x + box.width / 2) - targetX);
+              y = targetY - ((box.y + box.height / 2) - targetY);
+            } else {
+              x = targetX;
+              y = targetY;
+            }
+          } catch (_) {
+            x = targetX;
+            y = targetY;
+          }
+          txt.dataset.mobileCentered = '1';
+        } else {
+          // Return to V8's exact anchor and baseline when leaving mobile layout.
+          txt.setAttribute('dominant-baseline', 'central');
+          txt.dataset.mobileCentered = '0';
+        }
+
+        const xText = isMobileLayout ? x.toFixed(2) : baseXText;
+        const yText = isMobileLayout ? y.toFixed(2) : baseYText;
+        txt.setAttribute('x', xText);
+        txt.setAttribute('y', yText);
+        txt.dataset.x = xText;
+        txt.dataset.y = yText;
+        const baseAngle = Number(txt.dataset.angle || 0);
+        const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
+        const flipped = screenAngle > 90 && screenAngle < 270 ? '1' : '0';
+        const flip = flipped === '1' ? 180 : 0;
+        txt.setAttribute('transform', `rotate(${(baseAngle + flip).toFixed(2)} ${xText} ${yText})`);
+        txt.dataset.flipped = flipped;
+      }
+    }
+
     let outerLabelCenterFrame = 0;
     function scheduleOuterLabelCentering() {
       if (outerLabelCenterFrame) cancelAnimationFrame(outerLabelCenterFrame);
       outerLabelCenterFrame = requestAnimationFrame(() => {
         outerLabelCenterFrame = 0;
         centerMobileOuterNoteLabels();
+        centerMobileMajorCategoryLabels();
       });
     }
     if (document.fonts && document.fonts.ready) {
@@ -3469,18 +3551,47 @@
     function escapeHTML(value) {
       return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     }
+    const SENSORY_FAMILY_LABELS = {
+      floral:'花香調', fruity:'果香調', sour_fermented:'酸質／發酵調',
+      green_vegetative:'植物／草本調', other:'其他感官線索', roasted:'烘焙／穀物調',
+      spices:'香辛料調', nutty_cocoa:'堅果／可可調', sweet:'糖香／甜香調'
+    };
+    function intensityBand(value) {
+      return ({1:'低', 2:'偏低', 3:'中等', 4:'偏高', 5:'高'})[Number(value)] || '中等';
+    }
+    function bodyBand(value) {
+      return ({1:'輕盈', 2:'偏輕盈', 3:'中等', 4:'偏厚實', 5:'厚實飽滿'})[Number(value)] || '中等';
+    }
     function buildFlavorDescription() {
       const notes = getSelectedNotesArray();
-      const sorted = [...notes].sort((a,b) => (state.noteIntensity[b.id] || 3) - (state.noteIntensity[a.id] || 3));
-      const names = sorted.slice(0,5).map(n => n.zh);
+      if (!notes.length) return '先從風味輪選取具體風味，再調整單項風味強度與感官評分；系統會整理香氣／風味主調、滋味強度與醇厚度。';
+
+      const intensityOf = n => Number(state.noteIntensity[n.id] || 3);
+      const sorted = [...notes].sort((a,b) => intensityOf(b) - intensityOf(a));
+      const familyScores = new Map();
+      notes.forEach(n => {
+        const entry = familyScores.get(n.catId) || { score:0, count:0, label:SENSORY_FAMILY_LABELS[n.catId] || n.catZh || '風味線索' };
+        entry.score += intensityOf(n);
+        entry.count += 1;
+        familyScores.set(n.catId, entry);
+      });
+      const families = [...familyScores.values()].sort((a,b) => (b.score / b.count) - (a.score / a.count));
+      const familyText = families.slice(0,2).map(x => x.label).join('、');
+      const lead = sorted.slice(0, Math.min(3, sorted.length));
+      const support = sorted.slice(3, 6);
+      const noteText = arr => arr.map(n => `${n.zh}（${intensityOf(n)}/5）`).join('、');
+
       const ratings = state.profileRatings;
-      const profile = profileIds.filter(k => ratings[k] >= 4).map(k => PROFILE_LABELS[k]);
-      const low = profileIds.filter(k => ratings[k] <= 2).map(k => PROFILE_LABELS[k]);
-      if (!notes.length) return '先從風味輪選取具體風味，並調整評分，即可產生品飲描述。';
-      let line = `風味以${names.join('、')}為主`;
-      if (profile.length) line += `，${profile.join('、')}表現較突出`;
-      if (low.length) line += `${profile.length ? '；' : '，'}${low.join('、')}相對輕柔`;
-      return line + '。';
+      const structure = [
+        `酸質${intensityBand(ratings.acidity)}（${ratings.acidity}/5）`,
+        `甜感${intensityBand(ratings.sweetness)}（${ratings.sweetness}/5）`,
+        `苦味${intensityBand(ratings.bitterness)}（${ratings.bitterness}/5）`
+      ].join('、');
+      const lines = [];
+      lines.push(`香氣／風味：以${familyText || '已選風味'}為主要調性，主導風味為${noteText(lead)}${support.length ? `；次要風味線索為${noteText(support)}` : ''}。`);
+      lines.push(`滋味結構：${structure}；醇厚度${bodyBand(ratings.body)}（${ratings.body}/5）。`);
+      lines.push('餘韻（Aftertaste）尚未獨立評分；若要完成描述，可另記收尾的持續性與潔淨度，避免由香氣或醇厚度推定。');
+      return lines.join(' ');
     }
     function drawRadar() {
       const cx=110, cy=88, maxR=62;
