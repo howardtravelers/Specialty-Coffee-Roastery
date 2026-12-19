@@ -1331,8 +1331,10 @@
     #app > header { padding-top:calc(10px + env(safe-area-inset-top, 0px)); }
     #breadcrumb-bar button { min-height:40px; }
     #btn-wheel-back { transition:background-color .2s ease, box-shadow .2s ease, scale .2s ease; }
-    #wheel-viewport, .wheel-interaction-surface { touch-action:pan-y; }
-    #wheel-viewport { cursor:grab; }
+    /* The wheel is a rotary control: track the finger around its circumference.
+       Scroll the document from the areas above/below the wheel, not by swiping sideways on it. */
+    #wheel-viewport, .wheel-interaction-surface { touch-action:none; }
+    #wheel-viewport { cursor:grab; overscroll-behavior:contain; }
     #wheel-viewport:active { cursor:grabbing; }
     .wheel-mouse-hint { display:none; }
     @media (hover:hover) and (pointer:fine) {
@@ -1530,43 +1532,6 @@
     }
 
 
-
-
-    /* V9 responsive wheel canvas: dimensions follow the available viewport,
-       not a device model or a fixed phone-width breakpoint. */
-    #wheel-viewport {
-      height:clamp(220px, min(52vh, 108vw), 440px) !important;
-      height:clamp(220px, min(52svh, 108vw), 440px) !important;
-      min-height:220px;
-      contain:layout paint;
-    }
-    #flavor-wheel-svg {
-      width:100%;
-      height:100%;
-      display:block;
-      overflow:hidden;
-    }
-    #btn-wheel-back {
-      max-width:22%;
-      max-height:22%;
-      padding:0;
-      gap:clamp(1px, .35vw, 4px);
-    }
-    #btn-wheel-back > span:first-child {
-      font-size:clamp(10px, 3.4vw, 14px) !important;
-      line-height:1.05;
-    }
-    #btn-wheel-back > span:last-child {
-      font-size:clamp(8px, 2.6vw, 11px) !important;
-      line-height:1.1;
-    }
-    @media (orientation:landscape) and (max-height:500px) {
-      #wheel-viewport {
-        height:clamp(220px, min(58vh, 58vw), 320px) !important;
-        height:clamp(220px, min(58svh, 58vw), 320px) !important;
-      }
-    }
-
     /* Instagram Story tasting card: 9:16 canvas with substantially larger, legible type. */
     .mag-card-editor-label { display:block; margin:0 0 5px; color:#75604B; font-size:11px; font-weight:700; letter-spacing:.04em; }
     .mag-card-input { width:100%; min-height:44px; border:1px solid #D7C6A9; border-radius:7px; background:#FFFCF6; color:#3D2B20; padding:10px 11px; font-size:16px; line-height:1.3; }
@@ -1709,10 +1674,10 @@
 
       <!-- Hint Pill Bottom-Left -->
       <div class="absolute left-3 bottom-3 z-10 pointer-events-none bg-[#FCFBF8]/90 border border-[#DCD7CD] rounded-[4px] px-2 py-1 text-[10px] text-[#6E6962] shadow-sm flex items-center gap-1">
-        <span>↔</span>
-        <span class="wheel-touch-hint">左右滑動，指針同步選取</span>
-        <span class="wheel-mouse-hint">拖曳旋轉，指針同步選取</span>
-        <span class="wheel-scroll-hint">上下滑動頁面</span>
+        <span>⟳</span>
+        <span class="wheel-touch-hint">沿圓周滑動，像轉動旋鈕</span>
+        <span class="wheel-mouse-hint">沿圓周拖曳，轉動風味輪</span>
+        <span class="wheel-scroll-hint">頁面請在風味輪外上下滑動</span>
       </div>
     </section>
 
@@ -2530,34 +2495,18 @@
     // including narrow landscape phones where preserveAspectRatio adds side gutters.
     function positionBackButton() {
       if (state.level === 0) return;
-      const svgEl = document.getElementById('flavor-wheel-svg');
       const matrix = cameraEl.getScreenCTM();
       const rect = wheelViewport.getBoundingClientRect();
       if (!matrix || !rect.width || !rect.height) return;
-      const point = svgEl.createSVGPoint();
+      const point = document.getElementById('flavor-wheel-svg').createSVGPoint();
       point.x = 0; point.y = 0;
       const center = point.matrixTransform(matrix);
       const scale = Math.hypot(matrix.a, matrix.b);
-      const hubDiameter = 2 * R1_IN * scale;
-      const size = Math.max(44, Math.min(Math.min(rect.width, rect.height) * 0.22, hubDiameter * 1.08));
+      const size = Math.max(76, Math.min(116, 2 * R1_IN * scale * 1.14));
       backBtnEl.style.left = `${((center.x - rect.left) / rect.width) * 100}%`;
       backBtnEl.style.top = `${((center.y - rect.top) / rect.height) * 100}%`;
       backBtnEl.style.width = `${size}px`;
       backBtnEl.style.height = `${size}px`;
-      backBtnEl.style.maxWidth = '22%';
-      backBtnEl.style.maxHeight = '22%';
-      backBtnEl.style.gap = `${Math.max(0, size * 0.025)}px`;
-      const [mainLabel, subLabel] = backBtnEl.querySelectorAll(':scope > span');
-      if (mainLabel) {
-        mainLabel.style.setProperty('font-size', `${Math.max(9, Math.min(14, size * 0.18))}px`, 'important');
-        mainLabel.style.letterSpacing = size < 60 ? '0.01em' : '0.05em';
-        mainLabel.style.whiteSpace = 'nowrap';
-      }
-      if (subLabel) {
-        subLabel.style.setProperty('font-size', `${Math.max(7, Math.min(10, size * 0.13))}px`, 'important');
-        subLabel.style.letterSpacing = size < 60 ? '0' : '0.10em';
-        subLabel.style.whiteSpace = 'nowrap';
-      }
     }
 
     function buildWheelSVG() {
@@ -2631,6 +2580,8 @@
           'data-angle': note.midAngle.toFixed(2),
           'data-x': pos.x.toFixed(1),
           'data-y': pos.y.toFixed(1),
+          'data-base-x': pos.x.toFixed(1),
+          'data-base-y': pos.y.toFixed(1),
           'data-ring': '3',
           'data-cat': note.catId,
           'data-sub': note.subId,
@@ -2763,6 +2714,77 @@
       wheelCoreEl = core;
       rotorEl.appendChild(core);
     }
+
+    // Mobile-only: center each outer bilingual label by its real rendered SVG bounds.
+    // This corrects Safari/iOS baseline and inline-tspan offsets without changing
+    // wheel geometry, font sizes, angles, or any desktop coordinates.
+    function centerMobileOuterNoteLabels() {
+      const isMobileLayout = window.matchMedia('(max-width:640px), (pointer:coarse)').matches;
+      for (const txt of wheelTextIndex.note.values()) {
+        const baseXText = txt.dataset.baseX;
+        const baseYText = txt.dataset.baseY;
+        const baseX = Number(baseXText);
+        const baseY = Number(baseYText);
+
+        // Desktop starts and remains byte-for-byte at the V8 label coordinates.
+        // Only restore if this same page was previously in a mobile layout.
+        if (!isMobileLayout && txt.dataset.mobileCentered !== '1') continue;
+
+        let x = baseX;
+        let y = baseY;
+        if (isMobileLayout) {
+          txt.setAttribute('dominant-baseline', 'middle');
+          txt.setAttribute('x', baseXText);
+          txt.setAttribute('y', baseYText);
+          try {
+            const box = txt.getBBox();
+            if (box && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
+              x += baseX - (box.x + box.width / 2);
+              y += baseY - (box.y + box.height / 2);
+            }
+          } catch (_) {
+            // Keep the original polar midpoint if the browser cannot measure the text yet.
+          }
+          txt.dataset.mobileCentered = '1';
+        } else {
+          // Restore the exact one-decimal V8 coordinates and baseline on desktop.
+          txt.setAttribute('dominant-baseline', 'central');
+          x = baseX;
+          y = baseY;
+          txt.dataset.mobileCentered = '0';
+        }
+
+        const xText = isMobileLayout ? x.toFixed(2) : baseXText;
+        const yText = isMobileLayout ? y.toFixed(2) : baseYText;
+        txt.setAttribute('x', xText);
+        txt.setAttribute('y', yText);
+        txt.dataset.x = xText;
+        txt.dataset.y = yText;
+        const baseAngle = Number(txt.dataset.angle || 0);
+        const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
+        const flipped = screenAngle > 90 && screenAngle < 270 ? '1' : '0';
+        const flip = flipped === '1' ? 180 : 0;
+        const angleText = isMobileLayout ? (baseAngle + flip).toFixed(2) : (baseAngle + flip).toFixed(1);
+        txt.setAttribute('transform', `rotate(${angleText} ${xText} ${yText})`);
+        txt.dataset.flipped = flipped;
+      }
+    }
+
+    let outerLabelCenterFrame = 0;
+    function scheduleOuterLabelCentering() {
+      if (outerLabelCenterFrame) cancelAnimationFrame(outerLabelCenterFrame);
+      outerLabelCenterFrame = requestAnimationFrame(() => {
+        outerLabelCenterFrame = 0;
+        centerMobileOuterNoteLabels();
+      });
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(scheduleOuterLabelCentering);
+    } else {
+      window.addEventListener('load', scheduleOuterLabelCentering, { once:true });
+    }
+    window.addEventListener('resize', scheduleOuterLabelCentering, { passive:true });
+    window.addEventListener('orientationchange', scheduleOuterLabelCentering, { passive:true });
 
     // Keep labels readable while rotating. Cached nodes and flip-state checks
     // avoid repeated selector scans and unnecessary SVG attribute writes.
@@ -2945,58 +2967,25 @@
     }
 
     function updateWheelVisuals() {
-      const svgEl = document.getElementById('flavor-wheel-svg');
-      const svgRect = svgEl.getBoundingClientRect();
-      const viewportRect = wheelViewport.getBoundingClientRect();
-      const width = svgRect.width || viewportRect.width;
-      const height = svgRect.height || viewportRect.height;
-      if (!width || !height) return;
-
-      // Keep a uniform SVG scale while expanding the viewBox to the live
-      // container aspect ratio. This removes letterbox-dependent offsets and
-      // allows the fixed screen-space pointer to align on portrait and landscape.
-      const baseViewWidth = 480;
-      const baseViewHeight = 380;
-      const screenScale = Math.min(width / baseViewWidth, height / baseViewHeight);
-      const viewWidth = width / screenScale;
-      const viewHeight = height / screenScale;
-      const viewMinX = (baseViewWidth - viewWidth) / 2;
-      const viewMinY = (baseViewHeight - viewHeight) / 2;
-      svgEl.setAttribute('viewBox', `${viewMinX.toFixed(3)} ${viewMinY.toFixed(3)} ${viewWidth.toFixed(3)} ${viewHeight.toFixed(3)}`);
-
-      let desiredOuterRadiusPx;
-      let centerScreenX;
+      // Keep desktop framing unchanged. Mobile receives the V5 larger overview/focus.
+      const isCompactLandscape = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches &&
+        (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900);
+      const isPhone = window.matchMedia('(max-width: 640px)').matches || isCompactLandscape;
       if (state.level === 0) {
-        // Full overview: the complete wheel fits within the actual container.
-        desiredOuterRadiusPx = Math.min(width * 0.46, height * 0.46);
-        centerScreenX = width / 2;
+        // Scale is reduced in proportion to the wider outer annulus so the
+        // complete overview stays within the same visual footprint.
+        const overviewScale = isPhone && !isCompactLandscape ? 0.548 : (isCompactLandscape ? 0.504 : 0.415);
+        cameraEl.setAttribute('transform', `translate(240, 190) scale(${overviewScale})`);
         backBtnEl.classList.add('hidden');
       } else {
-        // Focus mode: the selected outer-ring midpoint sits beside the fixed
-        // indicator. Portrait can zoom in; landscape gives the wheel more
-        // vertical breathing room instead of cropping away most of its height.
-        // Preserve a readable physical type scale across short viewports. The
-        // focused wheel may crop outside rings, but the entire selected band
-        // remains centered on the indicator and the overview always fits.
-        desiredOuterRadiusPx = Math.min(Math.max(height * 0.82, 295), width * 0.94);
-        const indicatorTipX = 41; // separate 48px indicator SVG, rendered at CSS-pixel size
-        const outerRingMid = (R3_IN + R3_OUT) / 2;
-        const inwardPopDistance = 25;
-        const effectiveMidRadius = outerRingMid - inwardPopDistance;
-        const ringMidRatio = effectiveMidRadius / R3_OUT;
-        centerScreenX = indicatorTipX + desiredOuterRadiusPx * ringMidRatio + 6;
+        const focusScale = isCompactLandscape ? 0.83 : (isPhone ? 0.889 : 0.771);
+        cameraEl.setAttribute('transform', `translate(382, 190) scale(${focusScale})`);
         backBtnEl.classList.remove('hidden');
+        positionBackButton();
       }
-
-      // Convert the target on-screen position back into the expanded SVG viewBox.
-      const centerX = viewMinX + centerScreenX / screenScale;
-      const centerY = viewMinY + (height / 2) / screenScale;
-      const cameraScale = desiredOuterRadiusPx / (R3_OUT * screenScale);
-      cameraEl.setAttribute('transform', `translate(${centerX.toFixed(3)}, ${centerY.toFixed(3)}) scale(${cameraScale.toFixed(5)})`);
       rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
       updateWheelActiveStyles();
       updateWheelLabelOrientation();
-      if (state.level > 0) positionBackButton();
     }
 
     // Update a single pointer-related path after a small rotation. Full active
@@ -3593,22 +3582,42 @@
     });
 
     /**
-     * Tactile Drag / Touch Swipe / Mouse Wheel Rotation.
-     * Pointer events only update the target angle; a single RAF callback per
-     * display frame applies SVG transforms and pointer selection.
+     * Rotary pointer gesture / mouse-wheel rotation.
+     * The finger follows the wheel circumference; its angular movement rotates
+     * the dial 1:1. This is the same physical gesture as turning a knob.
      */
     const wheelViewport = document.getElementById('wheel-viewport');
     let isDragging = false;
     let dragMoved = false;
     let activePointerId = null;
-    let startX = 0;
-    let startY = 0;
-    let startRot = 0;
-    let dragAxis = null;
     let activePointerType = 'mouse';
+    let wheelCenterClient = null;
+    let lastPointerAngle = 0;
+    let totalPointerAngle = 0;
     let wheelRenderFrame = 0;
     let wheelEndTimer = 0;
     let lastWheelTickAt = 0;
+
+    function getWheelCenterClient() {
+      const matrix = cameraEl.getScreenCTM();
+      if (!matrix) return null;
+      const point = document.getElementById('flavor-wheel-svg').createSVGPoint();
+      point.x = 0;
+      point.y = 0;
+      const center = point.matrixTransform(matrix);
+      return { x:center.x, y:center.y };
+    }
+
+    function pointerAngleAt(clientX, clientY) {
+      return Math.atan2(clientY - wheelCenterClient.y, clientX - wheelCenterClient.x) * 180 / Math.PI;
+    }
+
+    function shortestAngleDelta(nextAngle, previousAngle) {
+      let delta = nextAngle - previousAngle;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      return delta;
+    }
 
     function renderWheelRotationFrame() {
       wheelRenderFrame = 0;
@@ -3630,7 +3639,6 @@
       if (currentStep === lastTickStep) return;
       lastTickStep = currentStep;
       const now = performance.now();
-      // Avoid creating WebAudio nodes for every tiny pointer movement.
       if (state.soundEnabled && now - lastWheelTickAt >= 70) {
         lastWheelTickAt = now;
         playClickSound(480, 0.03);
@@ -3638,31 +3646,35 @@
     }
 
     function handleDragStart(clientX, clientY, pointerId, pointerType) {
+      wheelCenterClient = getWheelCenterClient();
+      if (!wheelCenterClient) return;
+      const radius = Math.hypot(clientX - wheelCenterClient.x, clientY - wheelCenterClient.y);
+      const matrix = cameraEl.getScreenCTM();
+      const screenScale = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
+      // Start on the actual colored annulus, not on the center hub.
+      if (radius < R1_IN * screenScale + 4) return;
       isDragging = true;
       activePointerId = pointerId;
       activePointerType = pointerType || 'mouse';
-      dragAxis = null;
+      lastPointerAngle = pointerAngleAt(clientX, clientY);
+      totalPointerAngle = 0;
       dragMoved = false;
-      startX = clientX;
-      startY = clientY;
-      startRot = state.rotationDeg;
       rotorEl.classList.add('dragging');
       lastTickStep = Math.round(state.rotationDeg / 14);
     }
 
     function handleDragMove(clientX, clientY) {
-      if (!isDragging) return;
-      const dx = clientX - startX;
-      const dy = clientY - startY;
-      if (!dragAxis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) {
-        dragAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-      }
-      // Vertical touch motion remains native page scrolling; horizontal swipes rotate.
-      if (activePointerType === 'touch' && dragAxis !== 'x') return;
-      if (!dragAxis) return;
-      const delta = dragAxis === 'x' ? dx : dy;
-      if (Math.abs(delta) > 6) dragMoved = true;
-      state.rotationDeg = startRot - delta * 0.42;
+      if (!isDragging || !wheelCenterClient) return;
+      const radius = Math.hypot(clientX - wheelCenterClient.x, clientY - wheelCenterClient.y);
+      // Avoid a 180-degree jump if a finger crosses directly through the hub.
+      if (radius < 42) return;
+      const nextAngle = pointerAngleAt(clientX, clientY);
+      const delta = shortestAngleDelta(nextAngle, lastPointerAngle);
+      lastPointerAngle = nextAngle;
+      if (Math.abs(delta) < 0.015) return;
+      totalPointerAngle += Math.abs(delta);
+      if (totalPointerAngle > 1.25) dragMoved = true;
+      state.rotationDeg += delta;
       scheduleWheelRotationRender();
       playWheelTickForStep();
     }
@@ -3671,7 +3683,7 @@
       if (!isDragging || (pointerId != null && pointerId !== activePointerId)) return;
       isDragging = false;
       activePointerId = null;
-      // Make sure the final position is reflected before the click-suppression window.
+      wheelCenterClient = null;
       if (wheelRenderFrame) {
         window.cancelAnimationFrame(wheelRenderFrame);
         renderWheelRotationFrame();
@@ -3679,7 +3691,7 @@
       rotorEl.classList.remove('dragging');
       if (dragMoved) {
         replayPointerWedgePop();
-        window.setTimeout(() => { dragMoved = false; }, 80);
+        window.setTimeout(() => { dragMoved = false; }, 100);
       }
     }
 
@@ -3687,10 +3699,9 @@
       if (e.target.closest && e.target.closest('#btn-wheel-back')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       handleDragStart(e.clientX, e.clientY, e.pointerId, e.pointerType);
-      // Keep the current capture strategy: mouse/pen capture, touch keeps native vertical scroll.
-      if (e.pointerType !== 'touch') {
+      if (isDragging) {
         const captureTarget = e.target && typeof e.target.setPointerCapture === 'function'
-          ? e.target : document.getElementById('flavor-wheel-svg');
+          ? e.target : wheelViewport;
         try { captureTarget.setPointerCapture(e.pointerId); } catch {}
       }
     });
@@ -4261,12 +4272,6 @@
     // Re-evaluate responsive wheel geometry after device rotation / browser viewport changes.
     window.addEventListener('orientationchange', () => window.setTimeout(updateWheelVisuals, 120));
     window.addEventListener('resize', () => window.requestAnimationFrame(updateWheelVisuals));
-    if ('ResizeObserver' in window) {
-      const wheelLayoutObserver = new ResizeObserver(() => {
-        window.requestAnimationFrame(updateWheelVisuals);
-      });
-      wheelLayoutObserver.observe(wheelViewport);
-    }
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
         if (document.activeElement && document.activeElement.matches('input, select, textarea')) {
