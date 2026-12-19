@@ -1530,6 +1530,43 @@
     }
 
 
+
+
+    /* V9 responsive wheel canvas: dimensions follow the available viewport,
+       not a device model or a fixed phone-width breakpoint. */
+    #wheel-viewport {
+      height:clamp(220px, min(52vh, 108vw), 440px) !important;
+      height:clamp(220px, min(52svh, 108vw), 440px) !important;
+      min-height:220px;
+      contain:layout paint;
+    }
+    #flavor-wheel-svg {
+      width:100%;
+      height:100%;
+      display:block;
+      overflow:hidden;
+    }
+    #btn-wheel-back {
+      max-width:22%;
+      max-height:22%;
+      padding:0;
+      gap:clamp(1px, .35vw, 4px);
+    }
+    #btn-wheel-back > span:first-child {
+      font-size:clamp(10px, 3.4vw, 14px) !important;
+      line-height:1.05;
+    }
+    #btn-wheel-back > span:last-child {
+      font-size:clamp(8px, 2.6vw, 11px) !important;
+      line-height:1.1;
+    }
+    @media (orientation:landscape) and (max-height:500px) {
+      #wheel-viewport {
+        height:clamp(220px, min(58vh, 58vw), 320px) !important;
+        height:clamp(220px, min(58svh, 58vw), 320px) !important;
+      }
+    }
+
     /* Instagram Story tasting card: 9:16 canvas with substantially larger, legible type. */
     .mag-card-editor-label { display:block; margin:0 0 5px; color:#75604B; font-size:11px; font-weight:700; letter-spacing:.04em; }
     .mag-card-input { width:100%; min-height:44px; border:1px solid #D7C6A9; border-radius:7px; background:#FFFCF6; color:#3D2B20; padding:10px 11px; font-size:16px; line-height:1.3; }
@@ -2493,18 +2530,34 @@
     // including narrow landscape phones where preserveAspectRatio adds side gutters.
     function positionBackButton() {
       if (state.level === 0) return;
+      const svgEl = document.getElementById('flavor-wheel-svg');
       const matrix = cameraEl.getScreenCTM();
       const rect = wheelViewport.getBoundingClientRect();
       if (!matrix || !rect.width || !rect.height) return;
-      const point = document.getElementById('flavor-wheel-svg').createSVGPoint();
+      const point = svgEl.createSVGPoint();
       point.x = 0; point.y = 0;
       const center = point.matrixTransform(matrix);
       const scale = Math.hypot(matrix.a, matrix.b);
-      const size = Math.max(76, Math.min(116, 2 * R1_IN * scale * 1.14));
+      const hubDiameter = 2 * R1_IN * scale;
+      const size = Math.max(44, Math.min(Math.min(rect.width, rect.height) * 0.22, hubDiameter * 1.08));
       backBtnEl.style.left = `${((center.x - rect.left) / rect.width) * 100}%`;
       backBtnEl.style.top = `${((center.y - rect.top) / rect.height) * 100}%`;
       backBtnEl.style.width = `${size}px`;
       backBtnEl.style.height = `${size}px`;
+      backBtnEl.style.maxWidth = '22%';
+      backBtnEl.style.maxHeight = '22%';
+      backBtnEl.style.gap = `${Math.max(0, size * 0.025)}px`;
+      const [mainLabel, subLabel] = backBtnEl.querySelectorAll(':scope > span');
+      if (mainLabel) {
+        mainLabel.style.setProperty('font-size', `${Math.max(9, Math.min(14, size * 0.18))}px`, 'important');
+        mainLabel.style.letterSpacing = size < 60 ? '0.01em' : '0.05em';
+        mainLabel.style.whiteSpace = 'nowrap';
+      }
+      if (subLabel) {
+        subLabel.style.setProperty('font-size', `${Math.max(7, Math.min(10, size * 0.13))}px`, 'important');
+        subLabel.style.letterSpacing = size < 60 ? '0' : '0.10em';
+        subLabel.style.whiteSpace = 'nowrap';
+      }
     }
 
     function buildWheelSVG() {
@@ -2892,25 +2945,58 @@
     }
 
     function updateWheelVisuals() {
-      // Keep desktop framing unchanged. Mobile receives the V5 larger overview/focus.
-      const isCompactLandscape = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches &&
-        (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900);
-      const isPhone = window.matchMedia('(max-width: 640px)').matches || isCompactLandscape;
+      const svgEl = document.getElementById('flavor-wheel-svg');
+      const svgRect = svgEl.getBoundingClientRect();
+      const viewportRect = wheelViewport.getBoundingClientRect();
+      const width = svgRect.width || viewportRect.width;
+      const height = svgRect.height || viewportRect.height;
+      if (!width || !height) return;
+
+      // Keep a uniform SVG scale while expanding the viewBox to the live
+      // container aspect ratio. This removes letterbox-dependent offsets and
+      // allows the fixed screen-space pointer to align on portrait and landscape.
+      const baseViewWidth = 480;
+      const baseViewHeight = 380;
+      const screenScale = Math.min(width / baseViewWidth, height / baseViewHeight);
+      const viewWidth = width / screenScale;
+      const viewHeight = height / screenScale;
+      const viewMinX = (baseViewWidth - viewWidth) / 2;
+      const viewMinY = (baseViewHeight - viewHeight) / 2;
+      svgEl.setAttribute('viewBox', `${viewMinX.toFixed(3)} ${viewMinY.toFixed(3)} ${viewWidth.toFixed(3)} ${viewHeight.toFixed(3)}`);
+
+      let desiredOuterRadiusPx;
+      let centerScreenX;
       if (state.level === 0) {
-        // Scale is reduced in proportion to the wider outer annulus so the
-        // complete overview stays within the same visual footprint.
-        const overviewScale = isPhone && !isCompactLandscape ? 0.548 : (isCompactLandscape ? 0.504 : 0.415);
-        cameraEl.setAttribute('transform', `translate(240, 190) scale(${overviewScale})`);
+        // Full overview: the complete wheel fits within the actual container.
+        desiredOuterRadiusPx = Math.min(width * 0.46, height * 0.46);
+        centerScreenX = width / 2;
         backBtnEl.classList.add('hidden');
       } else {
-        const focusScale = isCompactLandscape ? 0.83 : (isPhone ? 0.889 : 0.771);
-        cameraEl.setAttribute('transform', `translate(382, 190) scale(${focusScale})`);
+        // Focus mode: the selected outer-ring midpoint sits beside the fixed
+        // indicator. Portrait can zoom in; landscape gives the wheel more
+        // vertical breathing room instead of cropping away most of its height.
+        // Preserve a readable physical type scale across short viewports. The
+        // focused wheel may crop outside rings, but the entire selected band
+        // remains centered on the indicator and the overview always fits.
+        desiredOuterRadiusPx = Math.min(Math.max(height * 0.82, 295), width * 0.94);
+        const indicatorTipX = 41; // separate 48px indicator SVG, rendered at CSS-pixel size
+        const outerRingMid = (R3_IN + R3_OUT) / 2;
+        const inwardPopDistance = 25;
+        const effectiveMidRadius = outerRingMid - inwardPopDistance;
+        const ringMidRatio = effectiveMidRadius / R3_OUT;
+        centerScreenX = indicatorTipX + desiredOuterRadiusPx * ringMidRatio + 6;
         backBtnEl.classList.remove('hidden');
-        positionBackButton();
       }
+
+      // Convert the target on-screen position back into the expanded SVG viewBox.
+      const centerX = viewMinX + centerScreenX / screenScale;
+      const centerY = viewMinY + (height / 2) / screenScale;
+      const cameraScale = desiredOuterRadiusPx / (R3_OUT * screenScale);
+      cameraEl.setAttribute('transform', `translate(${centerX.toFixed(3)}, ${centerY.toFixed(3)}) scale(${cameraScale.toFixed(5)})`);
       rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
       updateWheelActiveStyles();
       updateWheelLabelOrientation();
+      if (state.level > 0) positionBackButton();
     }
 
     // Update a single pointer-related path after a small rotation. Full active
@@ -4175,6 +4261,12 @@
     // Re-evaluate responsive wheel geometry after device rotation / browser viewport changes.
     window.addEventListener('orientationchange', () => window.setTimeout(updateWheelVisuals, 120));
     window.addEventListener('resize', () => window.requestAnimationFrame(updateWheelVisuals));
+    if ('ResizeObserver' in window) {
+      const wheelLayoutObserver = new ResizeObserver(() => {
+        window.requestAnimationFrame(updateWheelVisuals);
+      });
+      wheelLayoutObserver.observe(wheelViewport);
+    }
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
         if (document.activeElement && document.activeElement.matches('input, select, textarea')) {
