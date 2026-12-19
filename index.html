@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
-  <title>咖啡風味速查 · 即時指針風味輪</title>
+  <title>咖啡風味速查 V7 · 指針彈出與大字版</title>
   <style id="tailwind-precompiled">
 /*! tailwindcss v4.1.10 | MIT License | https://tailwindcss.com */
 @layer properties;
@@ -1300,7 +1300,9 @@
     }
     #wheel-rotor.dragging {
       transition: none;
+      will-change: transform;
     }
+    #wheel-rotor.dragging .wedge-path { transition: none; }
 
     .wedge-path {
       transition: fill-opacity 0.25s ease, stroke-width 0.2s ease, filter 0.2s ease;
@@ -1455,6 +1457,17 @@
       main { padding-bottom:calc(13rem + env(safe-area-inset-bottom, 0px)) !important; }
       #btn-generate-card { font-size:13px; padding-left:12px; padding-right:12px; }
     }
+    /* Mobile performance: preserve the paper palette while avoiding expensive
+       full-page texture and sticky-header blur repaints during touch scrolling. */
+    @media (hover:none), (pointer:coarse) {
+      .paper-surface { background-image:none; }
+      #app > header {
+        -webkit-backdrop-filter:none !important;
+        backdrop-filter:none !important;
+        background-color:#F7F5F0 !important;
+      }
+      .wedge-path:hover { filter:none; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         scroll-behavior: auto !important;
@@ -1463,16 +1476,41 @@
       }
     }
 
+    /* The active flavor cell is translated in SVG user-space by one shared RAF loop.
+       No CSS filters or scaling are applied to text, keeping all labels vector-sharp. */
+    .wheel-note-group { transform-box:view-box; transform-origin:0 0; }
+    .wheel-note-group .wedge-path { transition:stroke .14s ease, stroke-width .14s ease; }
+    .wheel-note-group.is-pointer-active .wedge-path {
+      stroke:#FFE2A6 !important;
+      stroke-width:5.2 !important;
+    }
+    #wheel-rotor .wheel-note-label {
+      font-family:'Noto Sans TC',system-ui,sans-serif;
+      text-rendering:geometricPrecision;
+      font-kerning:normal;
+      letter-spacing:0;
+      paint-order:normal;
+      stroke:none;
+    }
+    #wheel-rotor .wheel-note-zh { font-weight:800; }
+    #wheel-rotor .wheel-note-en {
+      font-family:Arial,system-ui,sans-serif;
+      font-weight:600;
+      opacity:.98;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wheel-note-group .wedge-path { transition:none !important; }
+    }
 
-    /* Mobile readability pass: give the wheel more room and enlarge its labels.
-       The focused wheel is scaled around the fixed left pointer, so the pointer
-       remains aligned with the selected flavor while the outer labels become easier to read. */
+    /* The radial outer band is physically wider, so long bilingual labels fit
+       without textLength compression. Chinese remains the primary, larger label. */
     @media (max-width:640px) {
       #wheel-viewport {
         height:clamp(370px, 52vh, 430px) !important;
         height:clamp(370px, 52svh, 430px) !important;
       }
-      #wheel-rotor text[data-ring="3"] { font-size:9.2px !important; }
+      #wheel-rotor .wheel-note-zh { font-size:19.1px !important; font-weight:800 !important; }
+      #wheel-rotor .wheel-note-en { font-size:12.6px !important; font-weight:650 !important; }
       #wheel-rotor text[data-ring="2"] { font-size:11.8px !important; }
       #wheel-rotor text[data-ring="1"] { font-size:12.9px !important; }
       #focus-label { font-size:13px; }
@@ -1483,9 +1521,10 @@
         height:clamp(220px, 58vh, 280px) !important;
         height:clamp(220px, 58svh, 280px) !important;
       }
+      #wheel-rotor .wheel-note-zh { font-size:20.4px !important; }
+      #wheel-rotor .wheel-note-en { font-size:13.4px !important; }
     }
     @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
-      #wheel-rotor text[data-ring="3"] { font-size:9.2px !important; }
       #wheel-rotor text[data-ring="2"] { font-size:11.8px !important; }
       #wheel-rotor text[data-ring="1"] { font-size:12.9px !important; }
     }
@@ -2211,6 +2250,21 @@
       return lum > 0.66 ? '#23201D' : '#FCFBF8';
     }
 
+    // Outer labels use a contrast-based choice, not a fixed brightness guess.
+    // This keeps text clear on caramel, pastel, and dark roast colors alike.
+    function getNoteLabelTextColor(hex) {
+      const clean = hex.replace('#', '');
+      const channel = (v) => {
+        const c = parseInt(v, 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      };
+      const r = channel(clean.slice(0, 2));
+      const g = channel(clean.slice(2, 4));
+      const b = channel(clean.slice(4, 6));
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return luminance > 0.205 ? '#23201D' : '#FFFCF7';
+    }
+
     // Helper: polar to cartesian SVG coordinates (0 deg = 3 o'clock, 180 deg = 9 o'clock left pointer)
     function polarToCartesian(r, angleDeg) {
       const rad = (angleDeg * Math.PI) / 180;
@@ -2345,6 +2399,13 @@
       const note = findArcAtAngle(LEVEL3_ARCS, indicatorAngle);
       if (!note) return false;
 
+      const previous = {
+        noteId: state.pointedNoteId,
+        subId: state.pointedSubId,
+        catId: state.pointedCatId,
+        activeCatId: state.activeCatId,
+        activeSubId: state.activeSubId
+      };
       let changed = false;
       if (state.pointedNoteId !== note.id) {
         state.pointedNoteId = note.id;
@@ -2352,7 +2413,6 @@
         state.pointedCatId = note.catId;
         changed = true;
       }
-
       if (state.level === 1 && state.activeCatId !== note.catId) {
         state.activeCatId = note.catId;
         state.activeSubId = null;
@@ -2363,7 +2423,10 @@
         changed = true;
       }
 
-      if (changed && refresh) renderAll();
+      if (changed && refresh) {
+        const contextChanged = previous.activeCatId !== state.activeCatId || previous.activeSubId !== state.activeSubId;
+        renderWheelLiveSelection(previous, contextChanged);
+      }
       return changed;
     }
 
@@ -2408,10 +2471,23 @@
     const rotorEl = document.getElementById('wheel-rotor');
     const cameraEl = document.getElementById('wheel-camera');
     const backBtnEl = document.getElementById('btn-wheel-back');
+    // Cache the small, fixed SVG node set once; wheel movement should not query
+    // or rebuild the entire SVG tree on every pointer event.
+    const wheelPathNodes = [];
+    const wheelTextNodes = [];
+    const wheelPathIndex = { note:new Map(), sub:new Map(), cat:new Map() };
+    const wheelTextIndex = { note:new Map() };
+    const wheelNoteGroupIndex = new Map();
+    const wheelNoteGroupsInOrder = [];
+    const flavorCardIndex = new Map();
+    let wheelRing2AnchorEl = null;
+    let wheelCoreEl = null;
+    let activePoppedNoteId = null;
+    const wheelNoteAnimationState = new Map();
 
     const R1_IN = 56, R1_OUT = 132;
     const R2_IN = 132, R2_OUT = 210;
-    const R3_IN = 210, R3_OUT = 315;
+    const R3_IN = 210, R3_OUT = 425;
 
     // Keep the BACK button exactly over the SVG hub at every aspect ratio,
     // including narrow landscape phones where preserveAspectRatio adds side gutters.
@@ -2424,7 +2500,7 @@
       point.x = 0; point.y = 0;
       const center = point.matrixTransform(matrix);
       const scale = Math.hypot(matrix.a, matrix.b);
-      const size = Math.max(54, Math.min(116, 2 * R1_IN * scale * 1.02));
+      const size = Math.max(76, Math.min(116, 2 * R1_IN * scale * 1.14));
       backBtnEl.style.left = `${((center.x - rect.left) / rect.width) * 100}%`;
       backBtnEl.style.top = `${((center.y - rect.top) / rect.height) * 100}%`;
       backBtnEl.style.width = `${size}px`;
@@ -2434,6 +2510,16 @@
     function buildWheelSVG() {
       const ns = 'http://www.w3.org/2000/svg';
       rotorEl.innerHTML = '';
+      wheelPathNodes.length = 0;
+      wheelTextNodes.length = 0;
+      wheelPathIndex.note.clear(); wheelPathIndex.sub.clear(); wheelPathIndex.cat.clear();
+      wheelTextIndex.note.clear();
+      wheelNoteGroupIndex.clear();
+      wheelNoteGroupsInOrder.length = 0;
+      wheelRing2AnchorEl = null;
+      wheelCoreEl = null;
+      activePoppedNoteId = null;
+      wheelNoteAnimationState.clear();
 
       // Helper to create SVG elements
       const el = (tag, attrs = {}) => {
@@ -2446,7 +2532,12 @@
 
       // Ring 3 (Outer: Specific notes)
       LEVEL3_ARCS.forEach(note => {
-        const g = el('g', { 'data-note-id': note.id });
+        const g = el('g', { 'data-note-id': note.id, class: 'wheel-note-group' });
+        g.dataset.noteIndex = String(wheelNoteGroupsInOrder.length);
+        g.dataset.tx = '0';
+        g.dataset.ty = '0';
+        wheelNoteGroupsInOrder.push(g);
+        wheelNoteGroupIndex.set(note.id, g);
         const path = el('path', {
           d: describeArcWedge(R3_IN, R3_OUT, note.startAngle, note.endAngle),
           fill: note.color,
@@ -2463,6 +2554,8 @@
           e.stopPropagation();
           onNoteWedgeClick(note);
         });
+        wheelPathNodes.push(path);
+        wheelPathIndex.note.set(note.id, path);
         g.appendChild(path);
 
         // Label
@@ -2474,12 +2567,13 @@
         const txt = el('text', {
           x: pos.x.toFixed(1),
           y: pos.y.toFixed(1),
-          fill: getTextColor(note.color),
-          'font-size': '8.2',
-          'font-weight': '600',
+          fill: getNoteLabelTextColor(note.color),
+          'font-size': '10.5',
+          'font-weight': '700',
           'text-anchor': 'middle',
           'dominant-baseline': 'central',
           'pointer-events': 'none',
+          'font-family': "'Noto Sans TC', system-ui, sans-serif",
           transform: `rotate(${textAngle.toFixed(1)} ${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`,
           'data-angle': note.midAngle.toFixed(2),
           'data-x': pos.x.toFixed(1),
@@ -2487,9 +2581,20 @@
           'data-ring': '3',
           'data-cat': note.catId,
           'data-sub': note.subId,
-          'data-id': note.id
+          'data-id': note.id,
+          'class': 'wheel-note-label'
         });
-        txt.textContent = `${note.zh} ${note.en}`;
+        // Keep glyphs at their native vector size. The widened radial band
+        // replaces the old textLength/lengthAdjust squeezing that softened edges.
+        const zhSpan = el('tspan', { 'class':'wheel-note-zh', 'font-size':'10.5', 'font-weight':'800' });
+        zhSpan.textContent = note.zh;
+        const enSpan = el('tspan', { 'class':'wheel-note-en', 'font-size':'7.2', 'font-weight':'600', dx:'4' });
+        enSpan.textContent = note.en;
+        txt.appendChild(zhSpan);
+        txt.appendChild(enSpan);
+        wheelTextNodes.push(txt);
+        wheelTextIndex.note.set(note.id, txt);
+        txt.dataset.flipped = '';
         g.appendChild(txt);
         rotorEl.appendChild(g);
       });
@@ -2497,6 +2602,7 @@
       // Ring 2 (Middle: Subcategories)
       LEVEL2_ARCS.forEach(sub => {
         const g = el('g');
+        if (!wheelRing2AnchorEl) wheelRing2AnchorEl = g;
         const path = el('path', {
           d: describeArcWedge(R2_IN, R2_OUT, sub.startAngle, sub.endAngle),
           fill: sub.color,
@@ -2512,6 +2618,8 @@
           e.stopPropagation();
           focusSubcategory(sub.catId, sub.id);
         });
+        wheelPathNodes.push(path);
+        wheelPathIndex.sub.set(sub.id, path);
         g.appendChild(path);
 
         const rMid = (R2_IN + R2_OUT) / 2;
@@ -2537,6 +2645,8 @@
           'data-sub': sub.id
         });
         txt.textContent = sub.zh;
+        wheelTextNodes.push(txt);
+        txt.dataset.flipped = '';
         g.appendChild(txt);
         rotorEl.appendChild(g);
       });
@@ -2558,6 +2668,8 @@
           e.stopPropagation();
           focusCategory(cat.id);
         });
+        wheelPathNodes.push(path);
+        wheelPathIndex.cat.set(cat.id, path);
         g.appendChild(path);
 
         const rMid = (R1_IN + R1_OUT) / 2;
@@ -2582,6 +2694,8 @@
           'data-cat': cat.id
         });
         txt.textContent = cat.zh;
+        wheelTextNodes.push(txt);
+        txt.dataset.flipped = '';
         g.appendChild(txt);
         rotorEl.appendChild(g);
       });
@@ -2593,89 +2707,442 @@
         stroke: '#23201D',
         'stroke-width': '1.2'
       });
+      wheelCoreEl = core;
       rotorEl.appendChild(core);
     }
 
-    // Keep labels readable as the wheel rotates, including during live dragging.
+    // Keep labels readable while rotating. Cached nodes and flip-state checks
+    // avoid repeated selector scans and unnecessary SVG attribute writes.
     function updateWheelLabelOrientation() {
-      const texts = rotorEl.querySelectorAll('text');
-      texts.forEach(t => {
+      const rotation = state.rotationDeg;
+      for (let i = 0; i < wheelTextNodes.length; i++) {
+        const t = wheelTextNodes[i];
         const baseAngle = Number(t.dataset.angle || 0);
-        const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
-        const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
-        t.setAttribute('transform', `rotate(${(baseAngle + flip).toFixed(1)} ${t.dataset.x} ${t.dataset.y})`);
-      });
+        const screenAngle = ((baseAngle + rotation) % 360 + 360) % 360;
+        const flipped = screenAngle > 90 && screenAngle < 270 ? '1' : '0';
+        if (t.dataset.flipped !== flipped) {
+          const flip = flipped === '1' ? 180 : 0;
+          t.setAttribute('transform', `rotate(${(baseAngle + flip).toFixed(1)} ${t.dataset.x} ${t.dataset.y})`);
+          t.dataset.flipped = flipped;
+        }
+      }
     }
 
     /**
-     * Update wheel camera, rotation, and active/dimmed wedge styling
+     * Animate the active outer cell inward along its own radius.
+     * Translation is written as an SVG transform attribute in wheel user-space,
+     * so it stays aligned after the rotor turns and the text is never raster-scaled.
      */
-    function updateWheelVisuals() {
-      // Keep the wheel desktop framing unchanged. On phones, enlarge the overview
-      // slightly and zoom focused levels around the fixed left-side flavor pointer.
-      const isCompactLandscape = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches &&
-        (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900);
-      const isPhone = window.matchMedia('(max-width: 640px)').matches || isCompactLandscape;
-      if (state.level === 0) {
-        const overviewScale = isPhone && !isCompactLandscape ? 0.62 : 0.56;
-        cameraEl.setAttribute('transform', `translate(240, 190) scale(${overviewScale})`);
-        backBtnEl.classList.add('hidden');
-      } else {
-        const focusScale = isCompactLandscape ? 1.12 : (isPhone ? 1.20 : 1.04);
-        cameraEl.setAttribute('transform', `translate(382, 190) scale(${focusScale})`);
-        backBtnEl.classList.remove('hidden');
-        positionBackButton();
+    function renderWheelNoteAnimations(now) {
+      if (!wheelNoteAnimationState.size) return;
+      for (const [noteId, anim] of wheelNoteAnimationState) {
+        const elapsed = Math.max(0, now - anim.start);
+        const t = anim.duration <= 0 ? 1 : Math.min(1, elapsed / anim.duration);
+        let eased;
+        if (anim.overshoot) {
+          const c = 1.22;
+          const u = t - 1;
+          eased = 1 + (c + 1) * u * u * u + c * u * u;
+        } else {
+          // Smoothstep-like ease-out with no abrupt stop.
+          eased = 1 - Math.pow(1 - t, 3);
+        }
+        const x = anim.fromX + (anim.toX - anim.fromX) * eased;
+        const y = anim.fromY + (anim.toY - anim.fromY) * eased;
+        anim.group.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+        anim.currentX = x;
+        anim.currentY = y;
+        anim.group.dataset.tx = x.toFixed(2);
+        anim.group.dataset.ty = y.toFixed(2);
+        if (t >= 1) {
+          anim.group.setAttribute('transform', anim.toX === 0 && anim.toY === 0
+            ? '' : `translate(${anim.toX.toFixed(2)} ${anim.toY.toFixed(2)})`);
+          anim.group.dataset.tx = anim.toX.toFixed(2);
+          anim.group.dataset.ty = anim.toY.toFixed(2);
+          wheelNoteAnimationState.delete(noteId);
+        }
       }
+    }
 
-      rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
+    function animateWheelNoteGroup(noteId, targetX, targetY, duration = 250, overshoot = false) {
+      const group = wheelNoteGroupIndex.get(noteId);
+      if (!group) return;
+      const active = wheelNoteAnimationState.get(noteId);
+      const fromX = active ? active.currentX ?? Number(group.dataset.tx || 0) : Number(group.dataset.tx || 0);
+      const fromY = active ? active.currentY ?? Number(group.dataset.ty || 0) : Number(group.dataset.ty || 0);
+      // Do not restart an identical animation every time the view is refreshed.
+      if (active && Math.abs(active.toX - targetX) < .15 && Math.abs(active.toY - targetY) < .15) return;
+      if (!active && Math.abs(fromX - targetX) < .15 && Math.abs(fromY - targetY) < .15) return;
+      wheelNoteAnimationState.set(noteId, {
+        group, fromX, fromY, toX:targetX, toY:targetY,
+        currentX:fromX, currentY:fromY,
+        start:performance.now(), duration,
+        overshoot
+      });
+      scheduleWheelRotationRender();
+    }
 
-      // Highlighting / Dimming
-      const paths = rotorEl.querySelectorAll('path.wedge-path');
-      paths.forEach(p => {
+    function restoreNoteGroupOrder(group) {
+      if (!group || !wheelRing2AnchorEl) return;
+      const index = Number(group.dataset.noteIndex || 0);
+      let anchor = null;
+      for (let i = index + 1; i < wheelNoteGroupsInOrder.length; i++) {
+        const candidate = wheelNoteGroupsInOrder[i];
+        if (candidate.parentNode !== rotorEl) continue;
+        const ring2Position = Array.prototype.indexOf.call(rotorEl.children, wheelRing2AnchorEl);
+        const candidatePosition = Array.prototype.indexOf.call(rotorEl.children, candidate);
+        if (candidatePosition >= 0 && candidatePosition < ring2Position) {
+          anchor = candidate;
+          break;
+        }
+      }
+      rotorEl.insertBefore(group, anchor || wheelRing2AnchorEl);
+    }
+
+    function setNoteWedgePop(noteId, active) {
+      if (!noteId) return;
+      const group = wheelNoteGroupIndex.get(noteId);
+      const note = LEVEL3_ARCS.find(item => item.id === noteId);
+      if (!group || !note) return;
+
+      if (active) {
+        if (activePoppedNoteId && activePoppedNoteId !== noteId) {
+          const previousGroup = wheelNoteGroupIndex.get(activePoppedNoteId);
+          const previousNote = LEVEL3_ARCS.find(item => item.id === activePoppedNoteId);
+          if (previousGroup && previousNote) {
+            animateWheelNoteGroup(activePoppedNoteId, 0, 0, 190, false);
+            previousGroup.classList.remove('is-pointer-active');
+            restoreNoteGroupOrder(previousGroup);
+          }
+        }
+        activePoppedNoteId = noteId;
+        const a = note.midAngle * Math.PI / 180;
+        const distance = 25;
+        // Local radial inward vector. The parent rotor rotates this vector too,
+        // making the selected sector travel toward the hub, not toward the rim.
+        const inwardX = -Math.cos(a) * distance;
+        const inwardY = -Math.sin(a) * distance;
+        group.classList.add('is-pointer-active');
+        animateWheelNoteGroup(noteId, inwardX, inwardY, 285, true);
+        // Raise the complete cell above the other rings while it moves inward.
+        if (wheelCoreEl && group.nextSibling !== wheelCoreEl) rotorEl.insertBefore(group, wheelCoreEl);
+      } else {
+        animateWheelNoteGroup(noteId, 0, 0, 190, false);
+        group.classList.remove('is-pointer-active');
+        if (activePoppedNoteId === noteId) activePoppedNoteId = null;
+        restoreNoteGroupOrder(group);
+      }
+    }
+
+    function replayPointerWedgePop() {
+      const noteId = state.pointedNoteId;
+      const note = LEVEL3_ARCS.find(item => item.id === noteId);
+      if (!note) return;
+      const a = note.midAngle * Math.PI / 180;
+      const distance = 29;
+      animateWheelNoteGroup(noteId, -Math.cos(a) * distance, -Math.sin(a) * distance, 165, true);
+      window.setTimeout(() => {
+        if (!isDragging && state.pointedNoteId === noteId) setNoteWedgePop(noteId, true);
+      }, 150);
+    }
+
+    /** Apply focus opacity and text weights to cached wheel nodes. */
+    function updateWheelActiveStyles() {
+      for (let i = 0; i < wheelPathNodes.length; i++) {
+        const p = wheelPathNodes[i];
         const ring = p.dataset.ring;
         const cat = p.dataset.cat;
         const sub = p.dataset.sub;
         const id = p.dataset.id;
-
         let isActive = true;
-        if (state.level === 1) {
-          isActive = cat === state.activeCatId;
-        } else if (state.level === 2) {
+        if (state.level === 1) isActive = cat === state.activeCatId;
+        else if (state.level === 2) {
           if (ring === '1') isActive = cat === state.activeCatId;
           else isActive = sub === state.activeSubId;
         }
-
         const isCaptured = ring === '3' && state.capturedIds.has(id);
         const isPointerNote = ring === '3' && id === state.pointedNoteId;
         const isPointerSub = ring === '2' && sub === state.pointedSubId;
         const isPointerCat = ring === '1' && cat === state.pointedCatId;
-        p.setAttribute('fill-opacity', isActive ? '1' : '0.28');
+        p.setAttribute('fill-opacity', isActive ? '1' : (ring === '3' ? '0.40' : '0.28'));
         p.setAttribute('stroke', isPointerNote || isPointerSub || isPointerCat
-          ? '#C49A50'
-          : (isCaptured ? '#23201D' : '#F7F5F0'));
-        p.setAttribute('stroke-width', isPointerNote ? '3.6'
-          : (isPointerSub ? '2.8'
-          : (isPointerCat ? '2.6'
+          ? '#C49A50' : (isCaptured ? '#23201D' : '#F7F5F0'));
+        p.setAttribute('stroke-width', isPointerNote ? '5.0'
+          : (isPointerSub ? '2.8' : (isPointerCat ? '2.6'
           : (isCaptured ? '2.2' : (isActive && ring === '2' && state.level === 2 ? '2' : '1')))));
-      });
-
-      updateWheelLabelOrientation();
-
-      const texts = rotorEl.querySelectorAll('text');
-      texts.forEach(t => {
+      }
+      for (let i = 0; i < wheelTextNodes.length; i++) {
+        const t = wheelTextNodes[i];
         const ring = t.dataset.ring;
         const cat = t.dataset.cat;
         const sub = t.dataset.sub;
         let isActive = true;
-        if (state.level === 1) {
-          isActive = cat === state.activeCatId;
-        } else if (state.level === 2) {
+        if (state.level === 1) isActive = cat === state.activeCatId;
+        else if (state.level === 2) {
           if (ring === '1') isActive = cat === state.activeCatId;
           else isActive = sub === state.activeSubId;
         }
-        t.setAttribute('opacity', isActive ? '1' : '0.32');
-        if (ring === '3') t.setAttribute('font-weight', t.dataset.id === state.pointedNoteId ? '800' : '600');
+        t.setAttribute('opacity', isActive ? '1' : (ring === '3' ? '0.62' : '0.32'));
+        if (ring === '3') t.setAttribute('font-weight', t.dataset.id === state.pointedNoteId ? '800' : '700');
+      }
+      if (activePoppedNoteId && activePoppedNoteId !== state.pointedNoteId) {
+        setNoteWedgePop(activePoppedNoteId, false);
+      }
+      if (state.pointedNoteId) setNoteWedgePop(state.pointedNoteId, true);
+    }
+
+    function updateWheelVisuals() {
+      // Keep desktop framing unchanged. Mobile receives the V5 larger overview/focus.
+      const isCompactLandscape = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches &&
+        (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900);
+      const isPhone = window.matchMedia('(max-width: 640px)').matches || isCompactLandscape;
+      if (state.level === 0) {
+        // Scale is reduced in proportion to the wider outer annulus so the
+        // complete overview stays within the same visual footprint.
+        const overviewScale = isPhone && !isCompactLandscape ? 0.548 : (isCompactLandscape ? 0.504 : 0.415);
+        cameraEl.setAttribute('transform', `translate(240, 190) scale(${overviewScale})`);
+        backBtnEl.classList.add('hidden');
+      } else {
+        const focusScale = isCompactLandscape ? 0.83 : (isPhone ? 0.889 : 0.771);
+        cameraEl.setAttribute('transform', `translate(382, 190) scale(${focusScale})`);
+        backBtnEl.classList.remove('hidden');
+        positionBackButton();
+      }
+      rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
+      updateWheelActiveStyles();
+      updateWheelLabelOrientation();
+    }
+
+    // Update a single pointer-related path after a small rotation. Full active
+    // styling is only needed when the focused category/subcategory changes.
+    function updatePointerPath(kind, id) {
+      if (!id) return;
+      const path = wheelPathIndex[kind]?.get(id);
+      if (!path) return;
+      const isPointer = kind === 'note' ? id === state.pointedNoteId
+        : kind === 'sub' ? id === state.pointedSubId : id === state.pointedCatId;
+      const isCaptured = kind === 'note' && state.capturedIds.has(id);
+      path.setAttribute('stroke', isPointer ? '#C49A50' : (isCaptured ? '#23201D' : '#F7F5F0'));
+      path.setAttribute('stroke-width', isPointer ? (kind === 'note' ? '5.0' : kind === 'sub' ? '2.8' : '2.6') : (isCaptured ? '2.2' : '1'));
+      if (kind === 'note') {
+        const label = wheelTextIndex.note.get(id);
+        if (label) label.setAttribute('font-weight', isPointer ? '800' : '700');
+        setNoteWedgePop(id, isPointer);
+      }
+    }
+
+    function updatePointerCard(kind, id, pointed) {
+      if (!id) return;
+      const card = flavorCardIndex.get(`${kind}:${id}`);
+      if (!card) return;
+      const selected = kind === 'note' && state.capturedIds.has(id);
+      card.dataset.pointed = pointed ? '1' : '0';
+      card.style.borderColor = pointed ? '#C49A50' : '';
+      card.style.borderWidth = pointed ? '2px' : '';
+      if (!(kind === 'note' && selected)) card.style.backgroundColor = pointed ? '#F5EBD9' : '';
+      const badge = card.querySelector('.js-pointer-badge');
+      if (badge) badge.classList.toggle('hidden', !pointed);
+    }
+
+    function renderFocusPill() {
+      const focusDot = document.getElementById('focus-dot');
+      const focusLabel = document.getElementById('focus-label');
+      const activeCat = LEVEL1_ARCS.find(c => c.id === state.activeCatId);
+      const activeSub = LEVEL2_ARCS.find(s => s.id === state.activeSubId);
+      const pointedNote = ALL_NOTES.find(n => n.id === state.pointedNoteId);
+      if (state.level === 0) {
+        focusDot.style.backgroundColor = pointedNote ? pointedNote.color : '#23201D';
+        focusLabel.textContent = pointedNote ? `全景總覽 · 指針：${pointedNote.zh}` : '全景總覽 · 9大風味分類';
+      } else if (state.level === 1 && activeCat) {
+        focusDot.style.backgroundColor = activeCat.color;
+        focusLabel.textContent = `一級聚焦 · ${activeCat.zh}${pointedNote ? ` · 指針：${pointedNote.zh}` : ''}`;
+      } else if (state.level === 2 && activeSub) {
+        focusDot.style.backgroundColor = activeSub.color;
+        focusLabel.textContent = `二級聚焦 · ${activeSub.zh}${pointedNote ? ` · 指針：${pointedNote.zh}` : ''}`;
+      }
+    }
+
+    function renderBreadcrumbs() {
+      const activeCat = LEVEL1_ARCS.find(c => c.id === state.activeCatId);
+      const activeSub = LEVEL2_ARCS.find(s => s.id === state.activeSubId);
+      const bc = document.getElementById('breadcrumb-bar');
+      let bcHtml = `<button type="button" data-bc="0" class="px-1 py-0.5 whitespace-nowrap transition-colors ${state.level === 0 ? 'font-semibold text-[#23201D] border-b-2 border-[#23201D]' : 'text-[#6E6962] hover:text-[#23201D]'}">00 ALL</button>`;
+      if (state.level > 0 && activeCat) {
+        bcHtml += `<span class="text-[#C4BEB3]">/</span>`;
+        bcHtml += `<button type="button" data-bc="1" class="px-1 py-0.5 whitespace-nowrap transition-colors ${state.level === 1 ? 'font-semibold text-[#23201D] border-b-2 border-[#23201D]' : 'text-[#6E6962] hover:text-[#23201D]'}">01 ${activeCat.zh}</button>`;
+      }
+      if (activeSub) {
+        bcHtml += `<span class="text-[#C4BEB3]">/</span>`;
+        bcHtml += `<button type="button" data-bc="2" class="px-1 py-0.5 whitespace-nowrap font-semibold text-[#23201D] border-b-2 border-[#23201D]">02 ${activeSub.zh}</button>`;
+      }
+      bc.innerHTML = bcHtml;
+      bc.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lvl = Number(btn.dataset.bc);
+          if (lvl === 0) goOverview();
+          else if (lvl === 1 && activeCat) focusCategory(activeCat.id);
+        });
       });
+    }
+
+    function renderFlavorPanel() {
+      const activeCat = LEVEL1_ARCS.find(c => c.id === state.activeCatId);
+      const activeSub = LEVEL2_ARCS.find(s => s.id === state.activeSubId);
+      const pointedNote = ALL_NOTES.find(n => n.id === state.pointedNoteId);
+      const badge = document.getElementById('panel-level-badge');
+      const prompt = document.getElementById('panel-prompt');
+      const notesCount = document.getElementById('panel-notes-count');
+      const grid = document.getElementById('flavor-cards-grid');
+      grid.innerHTML = '';
+      flavorCardIndex.clear();
+
+      if (state.level === 0) {
+        badge.textContent = '01';
+        prompt.textContent = '選擇大分類開始探索';
+        notesCount.textContent = `${String(LEVEL1_ARCS.length).padStart(2, '0')} GROUPS`;
+        LEVEL1_ARCS.forEach(cat => {
+          const card = document.createElement('button');
+          const pointed = cat.id === state.pointedCatId;
+          card.type = 'button';
+          card.dataset.cardKind = 'cat'; card.dataset.cardId = cat.id;
+          card.className = 'text-left bg-[#FCFBF8] border border-[#23201D]/25 hover:border-[#23201D] rounded-[4px] overflow-hidden flex items-stretch shadow-sm active:scale-[0.98] transition-all';
+          if (pointed) { card.style.borderColor = '#C49A50'; card.style.borderWidth = '2px'; card.style.backgroundColor = '#F5EBD9'; }
+          card.innerHTML = `
+            <span class="w-1.5 shrink-0" style="background-color:${cat.color}"></span>
+            <div class="p-2.5 min-w-0 flex-1">
+              <div class="font-bold text-[14px] text-[#23201D] truncate">${cat.zh}</div>
+              <div class="font-mono-code text-[10px] text-[#6E6962] uppercase tracking-wider truncate mt-0.5">${cat.en}</div>
+            </div>
+            <span class="js-pointer-badge self-center mr-2 text-[10px] font-bold text-[#936B2E] ${pointed ? '' : 'hidden'}">指針</span>
+          `;
+          card.addEventListener('click', () => focusCategory(cat.id));
+          grid.appendChild(card);
+          flavorCardIndex.set(`cat:${cat.id}`, card);
+        });
+      } else if (state.level === 1 && activeCat) {
+        badge.textContent = '02';
+        prompt.textContent = `在「${activeCat.zh}」中選擇子分類`;
+        const subs = LEVEL2_ARCS.filter(s => s.catId === activeCat.id);
+        notesCount.textContent = `${String(subs.length).padStart(2, '0')} SUBS`;
+        subs.forEach(sub => {
+          const card = document.createElement('button');
+          const pointed = sub.id === state.pointedSubId;
+          card.type = 'button';
+          card.dataset.cardKind = 'sub'; card.dataset.cardId = sub.id;
+          card.className = 'text-left bg-[#FCFBF8] border border-[#23201D]/25 hover:border-[#23201D] rounded-[4px] overflow-hidden flex items-stretch shadow-sm active:scale-[0.98] transition-all';
+          if (pointed) { card.style.borderColor = '#C49A50'; card.style.borderWidth = '2px'; card.style.backgroundColor = '#F5EBD9'; }
+          card.innerHTML = `
+            <span class="w-1.5 shrink-0" style="background-color:${sub.color}"></span>
+            <div class="p-2.5 min-w-0 flex-1">
+              <div class="font-bold text-[14px] text-[#23201D] truncate">${sub.zh}</div>
+              <div class="font-mono-code text-[10px] text-[#6E6962] uppercase tracking-wider truncate mt-0.5">${sub.en}</div>
+            </div>
+            <span class="js-pointer-badge self-center mr-2 text-[10px] font-bold text-[#936B2E] ${pointed ? '' : 'hidden'}">指針</span>
+          `;
+          card.addEventListener('click', () => focusSubcategory(sub.catId, sub.id));
+          grid.appendChild(card);
+          flavorCardIndex.set(`sub:${sub.id}`, card);
+        });
+      } else if (state.level === 2 && activeSub) {
+        badge.textContent = '03';
+        prompt.textContent = pointedNote ? `最接近哪種具體風味？指針：${pointedNote.zh}` : '最接近哪種具體風味？';
+        const notes = ALL_NOTES.filter(n => n.subId === activeSub.id);
+        notesCount.textContent = `${String(notes.length).padStart(2, '0')} NOTES`;
+        notes.forEach(note => {
+          const selected = state.capturedIds.has(note.id);
+          const pointed = state.pointedNoteId === note.id;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.dataset.cardKind = 'note'; card.dataset.cardId = note.id;
+          card.className = `text-left rounded-[4px] overflow-hidden flex items-stretch shadow-sm active:scale-[0.98] transition-all border ${
+            selected ? 'bg-[#23201D] border-[#23201D] text-[#F7F5F0]' : (pointed ? 'bg-[#F5EBD9] border-[#C49A50] text-[#23201D]' : 'bg-[#FCFBF8] border-[#23201D]/25 hover:border-[#23201D] text-[#23201D]')
+          }`;
+          if (pointed) { card.style.borderColor = '#C49A50'; card.style.borderWidth = '2px'; }
+          card.innerHTML = `
+            <span class="w-1.5 shrink-0" style="background-color:${note.color}"></span>
+            <div class="p-2.5 min-w-0 flex-1 flex items-center justify-between gap-1">
+              <div class="min-w-0">
+                <div class="font-bold text-[14px] truncate">${note.zh}</div>
+                <div class="font-mono-code text-[10px] uppercase tracking-wider truncate mt-0.5 ${selected ? 'text-[#DCD7CD]' : 'text-[#6E6962]'}">${note.en}</div>
+              </div>
+              <span class="js-pointer-badge text-[#936B2E] bg-[#E8D5B4] px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold shrink-0 ${pointed ? '' : 'hidden'}">指針</span>
+              ${selected ? '<span class="text-[#EBB40F] font-bold text-[14px] shrink-0">✓</span>' : ''}
+            </div>
+          `;
+          card.addEventListener('click', () => toggleCaptureNote(note.id));
+          grid.appendChild(card);
+          flavorCardIndex.set(`note:${note.id}`, card);
+        });
+      }
+    }
+
+    function renderCapturedFooter() {
+      const count = state.capturedIds.size;
+      const tagsBar = document.getElementById('captured-tags-bar');
+      const genBtn = document.getElementById('btn-generate-card');
+      tagsBar.innerHTML = '';
+      if (count === 0) {
+        tagsBar.innerHTML = '<span class="text-[11px] text-[#6E6962] whitespace-nowrap">尚未捕獲風味，請點擊上方卡片</span>';
+        genBtn.disabled = true;
+        genBtn.className = 'shrink-0 px-3.5 py-2 rounded-[4px] text-[12px] font-bold tracking-wide transition-all border border-[#DCD7CD] bg-[#EAE6DE] text-[#8E887F] cursor-not-allowed whitespace-nowrap';
+      } else {
+        state.capturedIds.forEach(id => {
+          const note = ALL_NOTES.find(n => n.id === id);
+          if (!note) return;
+          const chip = document.createElement('div');
+          chip.className = 'flex items-center gap-1.5 bg-[#F7F5F0] border border-[#23201D]/30 rounded-[4px] px-2 py-1 shrink-0 text-[11px] font-medium text-[#23201D]';
+          chip.innerHTML = `
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${note.color}"></span>
+            <span>${note.zh}</span>
+            <button type="button" class="text-[#6E6962] hover:text-[#23201D] font-bold leading-none pl-0.5" aria-label="移除 ${note.zh}">&times;</button>
+          `;
+          chip.querySelector('button').addEventListener('click', () => toggleCaptureNote(note.id));
+          tagsBar.appendChild(chip);
+        });
+        genBtn.disabled = false;
+        genBtn.className = 'shrink-0 px-3.5 py-2 rounded-[4px] text-[12px] font-bold tracking-wide transition-all border border-[#23201D] bg-[#23201D] hover:bg-[#3B3631] text-[#F7F5F0] cursor-pointer whitespace-nowrap shadow-sm';
+      }
+    }
+
+    function renderAll() {
+      updateWheelVisuals();
+      const count = state.capturedIds.size;
+      document.getElementById('captured-count-num').textContent = count;
+      const footerCount = document.getElementById('captured-footer-count');
+      if (footerCount) footerCount.textContent = `${count} 項`;
+      renderFocusPill();
+      renderBreadcrumbs();
+      renderFlavorPanel();
+      renderCapturedFooter();
+      renderWorkbench();
+    }
+
+    // Lightweight live updates while the wheel moves. Normal full rendering is
+    // reserved for explicit actions such as selecting or saving a flavor.
+    function renderWheelLiveSelection(previous, contextChanged) {
+      if (contextChanged && state.level > 0) {
+        updateWheelActiveStyles();
+        renderBreadcrumbs();
+        renderFlavorPanel();
+      } else {
+        updatePointerPath('note', previous.noteId);
+        updatePointerPath('note', state.pointedNoteId);
+        updatePointerPath('sub', previous.subId);
+        updatePointerPath('sub', state.pointedSubId);
+        updatePointerPath('cat', previous.catId);
+        updatePointerPath('cat', state.pointedCatId);
+        const kind = state.level === 0 ? 'cat' : state.level === 1 ? 'sub' : 'note';
+        const oldId = state.level === 0 ? previous.catId : state.level === 1 ? previous.subId : previous.noteId;
+        const newId = state.level === 0 ? state.pointedCatId : state.level === 1 ? state.pointedSubId : state.pointedNoteId;
+        updatePointerCard(kind, oldId, false);
+        updatePointerCard(kind, newId, true);
+        if (state.level === 2) {
+          const prompt = document.getElementById('panel-prompt');
+          const note = ALL_NOTES.find(n => n.id === state.pointedNoteId);
+          if (prompt) prompt.textContent = note ? `最接近哪種具體風味？指針：${note.zh}` : '最接近哪種具體風味？';
+        }
+      }
+      renderFocusPill();
     }
 
     /**
@@ -3040,7 +3507,9 @@
     });
 
     /**
-     * Tactile Drag / Touch Swipe / Mouse Wheel Rotation ("上下撥動轉盤")
+     * Tactile Drag / Touch Swipe / Mouse Wheel Rotation.
+     * Pointer events only update the target angle; a single RAF callback per
+     * display frame applies SVG transforms and pointer selection.
      */
     const wheelViewport = document.getElementById('wheel-viewport');
     let isDragging = false;
@@ -3051,6 +3520,36 @@
     let startRot = 0;
     let dragAxis = null;
     let activePointerType = 'mouse';
+    let wheelRenderFrame = 0;
+    let wheelEndTimer = 0;
+    let lastWheelTickAt = 0;
+
+    function renderWheelRotationFrame() {
+      wheelRenderFrame = 0;
+      rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
+      updateWheelLabelOrientation();
+      syncWheelPointerSelection(true);
+      const now = performance.now();
+      renderWheelNoteAnimations(now);
+      if (wheelNoteAnimationState.size) scheduleWheelRotationRender();
+    }
+
+    function scheduleWheelRotationRender() {
+      if (wheelRenderFrame) return;
+      wheelRenderFrame = window.requestAnimationFrame(renderWheelRotationFrame);
+    }
+
+    function playWheelTickForStep() {
+      const currentStep = Math.round(state.rotationDeg / 14);
+      if (currentStep === lastTickStep) return;
+      lastTickStep = currentStep;
+      const now = performance.now();
+      // Avoid creating WebAudio nodes for every tiny pointer movement.
+      if (state.soundEnabled && now - lastWheelTickAt >= 70) {
+        lastWheelTickAt = now;
+        playClickSound(480, 0.03);
+      }
+    }
 
     function handleDragStart(clientX, clientY, pointerId, pointerType) {
       isDragging = true;
@@ -3072,52 +3571,46 @@
       if (!dragAxis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) {
         dragAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       }
-      // Touch vertical movement is left to the browser so the page can scroll naturally.
-      // Horizontal touch movement (and either dominant axis with a mouse) rotates the wheel.
+      // Vertical touch motion remains native page scrolling; horizontal swipes rotate.
       if (activePointerType === 'touch' && dragAxis !== 'x') return;
       if (!dragAxis) return;
       const delta = dragAxis === 'x' ? dx : dy;
       if (Math.abs(delta) > 6) dragMoved = true;
       state.rotationDeg = startRot - delta * 0.42;
-      rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
-      updateWheelLabelOrientation();
-      syncWheelPointerSelection();
-
-      const currentStep = Math.round(state.rotationDeg / 14);
-      if (currentStep !== lastTickStep) {
-        lastTickStep = currentStep;
-        playClickSound(480, 0.035);
-      }
+      scheduleWheelRotationRender();
+      playWheelTickForStep();
     }
 
     function handleDragEnd(pointerId) {
       if (!isDragging || (pointerId != null && pointerId !== activePointerId)) return;
       isDragging = false;
       activePointerId = null;
+      // Make sure the final position is reflected before the click-suppression window.
+      if (wheelRenderFrame) {
+        window.cancelAnimationFrame(wheelRenderFrame);
+        renderWheelRotationFrame();
+      }
       rotorEl.classList.remove('dragging');
-      // Keep the click-suppression flag through the synthesized click event.
-      if (dragMoved) setTimeout(() => { dragMoved = false; }, 80);
+      if (dragMoved) {
+        replayPointerWedgePop();
+        window.setTimeout(() => { dragMoved = false; }, 80);
+      }
     }
 
     wheelViewport.addEventListener('pointerdown', (e) => {
-      // Overlay controls must remain ordinary buttons, not wheel-drag surfaces.
       if (e.target.closest && e.target.closest('#btn-wheel-back')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       handleDragStart(e.clientX, e.clientY, e.pointerId, e.pointerType);
-      // Capture on the original target (usually the wedge path), not the viewport.
-      // This preserves the correct click target after pointerup.
-      // Mouse/pen uses pointer capture for reliable drags. Touch deliberately does not:
-      // with touch-action:pan-y, the browser must retain control of vertical page scrolling.
+      // Keep the current capture strategy: mouse/pen capture, touch keeps native vertical scroll.
       if (e.pointerType !== 'touch') {
         const captureTarget = e.target && typeof e.target.setPointerCapture === 'function'
-          ? e.target
-          : document.getElementById('flavor-wheel-svg');
+          ? e.target : document.getElementById('flavor-wheel-svg');
         try { captureTarget.setPointerCapture(e.pointerId); } catch {}
       }
     });
     wheelViewport.addEventListener('pointermove', (e) => {
       if (isDragging && e.pointerId === activePointerId) handleDragMove(e.clientX, e.clientY);
-    });
+    }, { passive:true });
     const endPointerDrag = (e) => handleDragEnd(e.pointerId);
     wheelViewport.addEventListener('pointerup', endPointerDrag);
     wheelViewport.addEventListener('pointercancel', endPointerDrag);
@@ -3144,15 +3637,15 @@
     wheelViewport.addEventListener('wheel', (e) => {
       e.preventDefault();
       state.rotationDeg -= e.deltaY * 0.18;
-      rotorEl.style.transform = `rotate(${state.rotationDeg}deg)`;
-      updateWheelLabelOrientation();
-      syncWheelPointerSelection();
-      const currentStep = Math.round(state.rotationDeg / 14);
-      if (currentStep !== lastTickStep) {
-        lastTickStep = currentStep;
-        playClickSound(480, 0.03);
-      }
-    }, { passive: false });
+      rotorEl.classList.add('dragging');
+      scheduleWheelRotationRender();
+      playWheelTickForStep();
+      window.clearTimeout(wheelEndTimer);
+      wheelEndTimer = window.setTimeout(() => {
+        rotorEl.classList.remove('dragging');
+        replayPointerWedgePop();
+      }, 110);
+    }, { passive:false });
 
     /**
      * Header & Toolbar Controls
@@ -3639,45 +4132,44 @@
       // Native mobile share remains the primary path; unsupported browsers download the PNG.
       const safeBeanName = beanName.replace(/[\\/:*?"<>|]/g, '_').slice(0, 50) || '精品咖啡豆款';
       const fileName = `咖啡風味小卡_${safeBeanName}.png`;
-      const dataUrl = canvas.toDataURL('image/png');
-      const downloadFallback = (message) => {
+      const downloadFallback = (blob, message) => {
+        const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.download = fileName;
-        link.href = dataUrl;
+        link.href = objectUrl;
         link.style.display = 'none';
         document.body.appendChild(link);
         link.click();
         link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
         playClickSound(800, 0.08);
         showToast(message || '已產生 PNG；可至下載項目儲存圖片');
       };
 
       const isMobileDevice = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
-      if (isMobileDevice && typeof navigator.share === 'function' && typeof window.File === 'function') {
-        try {
-          const base64 = dataUrl.split(',')[1];
-          const binary = atob(base64);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          const pngFile = new File([bytes], fileName, { type: 'image/png' });
-          if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pngFile] })) {
-            navigator.share({ files: [pngFile], title: '精品咖啡品飲小卡', text: '我的咖啡品飲紀錄' }).then(() => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          showToast('圖片輸出失敗，請再試一次');
+          return;
+        }
+        if (isMobileDevice && typeof navigator.share === 'function' && typeof window.File === 'function') {
+          try {
+            const pngFile = new File([blob], fileName, { type:'image/png' });
+            if (typeof navigator.canShare === 'function' && navigator.canShare({ files:[pngFile] })) {
+              await navigator.share({ files:[pngFile], title:'精品咖啡品飲小卡', text:'我的咖啡品飲紀錄' });
               playClickSound(800, 0.08);
               showToast('已開啟手機分享選單，可分享到限時動態或儲存影像');
-            }).catch((err) => {
-              if (err && err.name === 'AbortError') return;
-              console.warn('Native image sharing failed:', err);
-              downloadFallback('無法開啟分享選單，已改為下載 PNG');
-            });
-            return;
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            console.warn('Native image sharing failed:', err);
           }
-        } catch (err) {
-          console.warn('Preparing image for native sharing failed:', err);
+          downloadFallback(blob, '此瀏覽器不支援直接分享圖片，已下載 PNG；可再儲存至相簿');
+          return;
         }
-        downloadFallback('此瀏覽器不支援直接分享圖片，已下載 PNG；可再儲存至相簿');
-        return;
-      }
-      downloadFallback('已下載 1080 × 1920 限時動態 PNG 小卡');
+        downloadFallback(blob, '已下載 1080 × 1920 限時動態 PNG 小卡');
+      }, 'image/png');
     });
 
     // Re-evaluate responsive wheel geometry after device rotation / browser viewport changes.
