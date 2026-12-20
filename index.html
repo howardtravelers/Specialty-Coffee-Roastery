@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
-  <title>V8.6</title>
+  <title>咖啡風味速查 V7 · 指針彈出與大字版</title>
   <style id="tailwind-precompiled">
 /*! tailwindcss v4.1.10 | MIT License | https://tailwindcss.com */
 @layer properties;
@@ -2727,50 +2727,26 @@
       for (const txt of wheelTextIndex.note.values()) {
         const baseXText = txt.dataset.baseX;
         const baseYText = txt.dataset.baseY;
-        const baseX = Number(baseXText);
-        const baseY = Number(baseYText);
+        if (baseXText == null || baseYText == null) continue;
 
-        // Desktop starts and remains byte-for-byte at the V8 label coordinates.
-        // Only restore if this same page was previously in a mobile layout.
-        if (!isMobileLayout && txt.dataset.mobileCentered !== '1') continue;
+        // Keep the label anchor on the exact radial midpoint generated for its wedge.
+        // Do not convert an unrotated getBBox offset into SVG x/y coordinates:
+        // the label is subsequently rotated, so that compensation creates an
+        // angle-dependent displacement on mobile browsers.
+        txt.setAttribute('x', baseXText);
+        txt.setAttribute('y', baseYText);
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('dominant-baseline', 'central');
+        txt.dataset.x = baseXText;
+        txt.dataset.y = baseYText;
+        txt.dataset.mobileCentered = isMobileLayout ? '1' : '0';
 
-        let x = baseX;
-        let y = baseY;
-        if (isMobileLayout) {
-          txt.setAttribute('dominant-baseline', 'middle');
-          txt.setAttribute('x', baseXText);
-          txt.setAttribute('y', baseYText);
-          try {
-            const box = txt.getBBox();
-            if (box && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
-              x += baseX - (box.x + box.width / 2);
-              y += baseY - (box.y + box.height / 2);
-            }
-          } catch (_) {
-            // Keep the original polar midpoint if the browser cannot measure the text yet.
-          }
-          txt.dataset.mobileCentered = '1';
-        } else {
-          // Restore the exact one-decimal V8 coordinates and baseline on desktop.
-          txt.setAttribute('dominant-baseline', 'central');
-          x = baseX;
-          y = baseY;
-          txt.dataset.mobileCentered = '0';
-        }
-
-        const xText = isMobileLayout ? x.toFixed(2) : baseXText;
-        const yText = isMobileLayout ? y.toFixed(2) : baseYText;
-        txt.setAttribute('x', xText);
-        txt.setAttribute('y', yText);
-        txt.dataset.x = xText;
-        txt.dataset.y = yText;
         const baseAngle = Number(txt.dataset.angle || 0);
         const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
-        const flipped = screenAngle > 90 && screenAngle < 270 ? '1' : '0';
-        const flip = flipped === '1' ? 180 : 0;
-        const angleText = isMobileLayout ? (baseAngle + flip).toFixed(2) : (baseAngle + flip).toFixed(1);
-        txt.setAttribute('transform', `rotate(${angleText} ${xText} ${yText})`);
-        txt.dataset.flipped = flipped;
+        const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
+        const angleText = (baseAngle + flip).toFixed(1);
+        txt.setAttribute('transform', `rotate(${angleText} ${baseXText} ${baseYText})`);
+        txt.dataset.flipped = flip ? '1' : '0';
       }
     }
 
@@ -3713,7 +3689,6 @@
     let wheelRenderFrame = 0;
     let wheelEndTimer = 0;
     let lastWheelTickAt = 0;
-    let touchGesture = null;
 
     function getWheelCenterClient() {
       const matrix = cameraEl.getScreenCTM();
@@ -3815,56 +3790,17 @@
     wheelViewport.addEventListener('pointerdown', (e) => {
       if (e.target.closest && e.target.closest('#btn-wheel-back')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.pointerType === 'touch') {
-        touchGesture = {
-          pointerId:e.pointerId,
-          startX:e.clientX, startY:e.clientY,
-          lastY:e.clientY,
-          mode:'pending'
-        };
-      }
       handleDragStart(e.clientX, e.clientY, e.pointerId, e.pointerType);
-      if (isDragging || touchGesture) {
-        try { wheelViewport.setPointerCapture(e.pointerId); } catch {}
+      if (isDragging) {
+        const captureTarget = e.target && typeof e.target.setPointerCapture === 'function'
+          ? e.target : wheelViewport;
+        try { captureTarget.setPointerCapture(e.pointerId); } catch {}
       }
     });
     wheelViewport.addEventListener('pointermove', (e) => {
-      if (touchGesture && e.pointerId === touchGesture.pointerId) {
-        const gesture = touchGesture;
-        if (gesture.mode === 'pending') {
-          const dx = e.clientX - gesture.startX;
-          const dy = e.clientY - gesture.startY;
-          if (Math.hypot(dx, dy) > 8) {
-            const center = wheelCenterClient || getWheelCenterClient();
-            const rx = center ? gesture.startX - center.x : 0;
-            const ry = center ? gesture.startY - center.y : 1;
-            const radius = Math.max(1, Math.hypot(rx, ry));
-            const radialMove = Math.abs(dx * rx + dy * ry) / radius;
-            const tangentialMove = Math.abs(-dx * ry + dy * rx) / radius;
-            const verticalIntent = Math.abs(dy) > Math.abs(dx) * 0.65 &&
-              (!isDragging || radialMove > tangentialMove * 1.15);
-            gesture.mode = verticalIntent ? 'scroll' : 'rotate';
-            if (gesture.mode === 'scroll' && isDragging) handleDragEnd(e.pointerId);
-          }
-        }
-        if (gesture.mode === 'scroll') {
-          window.scrollBy(0, gesture.lastY - e.clientY);
-          gesture.lastY = e.clientY;
-          e.preventDefault();
-          return;
-        }
-        if (gesture.mode === 'rotate' && isDragging && e.pointerId === activePointerId) {
-          handleDragMove(e.clientX, e.clientY);
-          e.preventDefault();
-        }
-        return;
-      }
       if (isDragging && e.pointerId === activePointerId) handleDragMove(e.clientX, e.clientY);
-    }, { passive:false });
-    const endPointerDrag = (e) => {
-      handleDragEnd(e.pointerId);
-      if (touchGesture && (e.pointerId == null || e.pointerId === touchGesture.pointerId)) touchGesture = null;
-    };
+    }, { passive:true });
+    const endPointerDrag = (e) => handleDragEnd(e.pointerId);
     wheelViewport.addEventListener('pointerup', endPointerDrag);
     wheelViewport.addEventListener('pointercancel', endPointerDrag);
     wheelViewport.addEventListener('lostpointercapture', endPointerDrag);
