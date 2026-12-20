@@ -2722,6 +2722,20 @@
     // Mobile-only: center each outer bilingual label by its real rendered SVG bounds.
     // This corrects Safari/iOS baseline and inline-tspan offsets without changing
     // wheel geometry, font sizes, angles, or any desktop coordinates.
+    // Mobile-only: fine-tune outer note label vertical centering along the
+    // rotated label's local y-axis so it sits squarely inside each outer wedge
+    // without shifting desktop coordinates.
+    const MOBILE_OUTER_NOTE_Y_OFFSET = 0.6;
+
+    function getMobileOuterNoteLocalOffset(txt, isMobileLayout) {
+      if (!isMobileLayout || !txt) return { dx: 0, dy: 0 };
+      const zhSpan = txt.querySelector('.wheel-note-zh');
+      const enSpan = txt.querySelector('.wheel-note-en');
+      if (zhSpan) zhSpan.setAttribute('dy', '0');
+      if (enSpan) enSpan.setAttribute('dy', '0.18em');
+      return { dx: 0, dy: MOBILE_OUTER_NOTE_Y_OFFSET };
+    }
+
     function centerMobileOuterNoteLabels() {
       const isMobileLayout = window.matchMedia('(max-width:640px), (pointer:coarse)').matches;
       for (const txt of wheelTextIndex.note.values()) {
@@ -2729,10 +2743,6 @@
         const baseYText = txt.dataset.baseY;
         if (baseXText == null || baseYText == null) continue;
 
-        // Keep the label anchor on the exact radial midpoint generated for its wedge.
-        // Do not convert an unrotated getBBox offset into SVG x/y coordinates:
-        // the label is subsequently rotated, so that compensation creates an
-        // angle-dependent displacement on mobile browsers.
         txt.setAttribute('x', baseXText);
         txt.setAttribute('y', baseYText);
         txt.setAttribute('text-anchor', 'middle');
@@ -2741,12 +2751,23 @@
         txt.dataset.y = baseYText;
         txt.dataset.mobileCentered = isMobileLayout ? '1' : '0';
 
-        const baseAngle = Number(txt.dataset.angle || 0);
-        const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
-        const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
-        const angleText = (baseAngle + flip).toFixed(1);
-        txt.setAttribute('transform', `rotate(${angleText} ${baseXText} ${baseYText})`);
-        txt.dataset.flipped = flip ? '1' : '0';
+        const noteId = txt.dataset.id;
+        const popPx = noteId ? (noteLabelPopOffsetPx.get(noteId) || 0) : 0;
+        if (noteId) {
+          applyNoteLabelPopTransform(noteId, popPx);
+        } else {
+          const baseAngle = Number(txt.dataset.angle || 0);
+          const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
+          const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
+          const angleText = (baseAngle + flip).toFixed(1);
+          const localOff = getMobileOuterNoteLocalOffset(txt, isMobileLayout);
+          if (Math.abs(localOff.dx) > 0.01 || Math.abs(localOff.dy) > 0.01) {
+            txt.setAttribute('transform', `rotate(${angleText} ${baseXText} ${baseYText}) translate(${localOff.dx.toFixed(2)} ${localOff.dy.toFixed(2)})`);
+          } else {
+            txt.setAttribute('transform', `rotate(${angleText} ${baseXText} ${baseYText})`);
+          }
+          txt.dataset.flipped = flip ? '1' : '0';
+        }
       }
     }
 
@@ -2892,6 +2913,7 @@
     function applyNoteLabelPopTransform(noteId, offsetPx) {
       const txt = wheelTextIndex.note.get(noteId);
       if (!txt) return;
+      const isMobileLayout = window.matchMedia('(max-width:640px), (pointer:coarse)').matches;
       const baseAngle = Number(txt.dataset.angle || 0);
       const bx = Number(txt.dataset.baseX ?? txt.dataset.x ?? 0);
       const by = Number(txt.dataset.baseY ?? txt.dataset.y ?? 0);
@@ -2901,10 +2923,14 @@
       const tx = disp.x.toFixed(2);
       const ty = disp.y.toFixed(2);
       const rot = (baseAngle + flip).toFixed(1);
+      const localOff = getMobileOuterNoteLocalOffset(txt, isMobileLayout);
+      const localPart = (Math.abs(localOff.dx) > 0.01 || Math.abs(localOff.dy) > 0.01)
+        ? ` translate(${localOff.dx.toFixed(2)} ${localOff.dy.toFixed(2)})`
+        : '';
       if (Math.abs(disp.x) < 0.01 && Math.abs(disp.y) < 0.01) {
-        txt.setAttribute('transform', `rotate(${rot} ${bx} ${by})`);
+        txt.setAttribute('transform', `rotate(${rot} ${bx} ${by})${localPart}`);
       } else {
-        txt.setAttribute('transform', `translate(${tx} ${ty}) rotate(${rot} ${bx} ${by})`);
+        txt.setAttribute('transform', `translate(${tx} ${ty}) rotate(${rot} ${bx} ${by})${localPart}`);
       }
       txt.dataset.flipped = flip ? '1' : '0';
       txt.dataset.popPx = String(offsetPx);
