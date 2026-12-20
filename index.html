@@ -2858,10 +2858,16 @@
         const baseAngle = Number(t.dataset.angle || 0);
         const screenAngle = ((baseAngle + rotation) % 360 + 360) % 360;
         const flipped = screenAngle > 90 && screenAngle < 270 ? '1' : '0';
-        if (t.dataset.flipped !== flipped) {
-          const flip = flipped === '1' ? 180 : 0;
-          t.setAttribute('transform', `rotate(${(baseAngle + flip).toFixed(1)} ${t.dataset.x} ${t.dataset.y})`);
-          t.dataset.flipped = flipped;
+        const noteId = t.dataset.ring === '3' ? t.dataset.id : null;
+        const popPx = noteId ? (noteLabelPopOffsetPx.get(noteId) || 0) : 0;
+        if (t.dataset.flipped !== flipped || String(t.dataset.popPx || '0') !== String(popPx)) {
+          if (noteId) {
+            applyNoteLabelPopTransform(noteId, popPx);
+          } else {
+            const flip = flipped === '1' ? 180 : 0;
+            t.setAttribute('transform', `rotate(${(baseAngle + flip).toFixed(1)} ${t.dataset.x} ${t.dataset.y})`);
+            t.dataset.flipped = flipped;
+          }
         }
       }
     }
@@ -2871,6 +2877,39 @@
      * Translation is written as an SVG transform attribute in wheel user-space,
      * so it stays aligned after the rotor turns and the text is never raster-scaled.
      */
+    const noteLabelPopOffsetPx = new Map();
+
+    function getNotePopDisplacement(noteId, offsetPx) {
+      const note = LEVEL3_ARCS.find(item => item.id === noteId);
+      if (!note || !offsetPx) return { x: 0, y: 0 };
+      const rad = note.midAngle * Math.PI / 180;
+      return {
+        x: -Math.cos(rad) * offsetPx,
+        y: -Math.sin(rad) * offsetPx
+      };
+    }
+
+    function applyNoteLabelPopTransform(noteId, offsetPx) {
+      const txt = wheelTextIndex.note.get(noteId);
+      if (!txt) return;
+      const baseAngle = Number(txt.dataset.angle || 0);
+      const bx = Number(txt.dataset.baseX ?? txt.dataset.x ?? 0);
+      const by = Number(txt.dataset.baseY ?? txt.dataset.y ?? 0);
+      const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
+      const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
+      const disp = getNotePopDisplacement(noteId, offsetPx);
+      const tx = disp.x.toFixed(2);
+      const ty = disp.y.toFixed(2);
+      const rot = (baseAngle + flip).toFixed(1);
+      if (Math.abs(disp.x) < 0.01 && Math.abs(disp.y) < 0.01) {
+        txt.setAttribute('transform', `rotate(${rot} ${bx} ${by})`);
+      } else {
+        txt.setAttribute('transform', `translate(${tx} ${ty}) rotate(${rot} ${bx} ${by})`);
+      }
+      txt.dataset.flipped = flip ? '1' : '0';
+      txt.dataset.popPx = String(offsetPx);
+    }
+
     function renderWheelNoteAnimations(now) {
       if (!wheelNoteAnimationState.size) return;
       for (const [noteId, anim] of wheelNoteAnimationState) {
@@ -2892,28 +2931,37 @@
         anim.currentY = y;
         anim.group.dataset.tx = x.toFixed(2);
         anim.group.dataset.ty = y.toFixed(2);
+
+        const popOffset = anim.fromPop + (anim.toPop - anim.fromPop) * eased;
+        noteLabelPopOffsetPx.set(noteId, popOffset);
+        applyNoteLabelPopTransform(noteId, popOffset);
+
         if (t >= 1) {
           anim.group.setAttribute('transform', anim.toX === 0 && anim.toY === 0
             ? '' : `translate(${anim.toX.toFixed(2)} ${anim.toY.toFixed(2)})`);
           anim.group.dataset.tx = anim.toX.toFixed(2);
           anim.group.dataset.ty = anim.toY.toFixed(2);
+          noteLabelPopOffsetPx.set(noteId, anim.toPop);
+          applyNoteLabelPopTransform(noteId, anim.toPop);
           wheelNoteAnimationState.delete(noteId);
         }
       }
     }
 
-    function animateWheelNoteGroup(noteId, targetX, targetY, duration = 250, overshoot = false) {
+    function animateWheelNoteGroup(noteId, targetX, targetY, duration = 250, overshoot = false, targetPopPx = 0) {
       const group = wheelNoteGroupIndex.get(noteId);
       if (!group) return;
       const active = wheelNoteAnimationState.get(noteId);
       const fromX = active ? active.currentX ?? Number(group.dataset.tx || 0) : Number(group.dataset.tx || 0);
       const fromY = active ? active.currentY ?? Number(group.dataset.ty || 0) : Number(group.dataset.ty || 0);
+      const fromPop = active ? (active.currentPop ?? (noteLabelPopOffsetPx.get(noteId) || 0)) : (noteLabelPopOffsetPx.get(noteId) || 0);
       // Do not restart an identical animation every time the view is refreshed.
-      if (active && Math.abs(active.toX - targetX) < .15 && Math.abs(active.toY - targetY) < .15) return;
-      if (!active && Math.abs(fromX - targetX) < .15 && Math.abs(fromY - targetY) < .15) return;
+      if (active && Math.abs(active.toX - targetX) < .15 && Math.abs(active.toY - targetY) < .15 && Math.abs(active.toPop - targetPopPx) < .2) return;
+      if (!active && Math.abs(fromX - targetX) < .15 && Math.abs(fromY - targetY) < .15 && Math.abs(fromPop - targetPopPx) < .2) return;
       wheelNoteAnimationState.set(noteId, {
         group, fromX, fromY, toX:targetX, toY:targetY,
         currentX:fromX, currentY:fromY,
+        fromPop, toPop:targetPopPx, currentPop:fromPop,
         start:performance.now(), duration,
         overshoot
       });
@@ -2948,7 +2996,7 @@
           const previousGroup = wheelNoteGroupIndex.get(activePoppedNoteId);
           const previousNote = LEVEL3_ARCS.find(item => item.id === activePoppedNoteId);
           if (previousGroup && previousNote) {
-            animateWheelNoteGroup(activePoppedNoteId, 0, 0, 190, false);
+            animateWheelNoteGroup(activePoppedNoteId, 0, 0, 190, false, 0);
             previousGroup.classList.remove('is-pointer-active');
             restoreNoteGroupOrder(previousGroup);
           }
@@ -2960,12 +3008,15 @@
         // making the selected sector travel toward the hub, not toward the rim.
         const inwardX = -Math.cos(a) * distance;
         const inwardY = -Math.sin(a) * distance;
+        // Shift the label slightly inward (about 36% of wedge pop) so it stays
+        // centered inside the popped wedge without crossing into Ring 2.
+        const labelInwardPx = distance * 0.36;
         group.classList.add('is-pointer-active');
-        animateWheelNoteGroup(noteId, inwardX, inwardY, 285, true);
+        animateWheelNoteGroup(noteId, inwardX, inwardY, 285, true, labelInwardPx);
         // Raise the complete cell above the other rings while it moves inward.
         if (wheelCoreEl && group.nextSibling !== wheelCoreEl) rotorEl.insertBefore(group, wheelCoreEl);
       } else {
-        animateWheelNoteGroup(noteId, 0, 0, 190, false);
+        animateWheelNoteGroup(noteId, 0, 0, 190, false, 0);
         group.classList.remove('is-pointer-active');
         if (activePoppedNoteId === noteId) activePoppedNoteId = null;
         restoreNoteGroupOrder(group);
@@ -2978,7 +3029,7 @@
       if (!note) return;
       const a = note.midAngle * Math.PI / 180;
       const distance = 29;
-      animateWheelNoteGroup(noteId, -Math.cos(a) * distance, -Math.sin(a) * distance, 165, true);
+      animateWheelNoteGroup(noteId, -Math.cos(a) * distance, -Math.sin(a) * distance, 165, true, distance * 0.36);
       window.setTimeout(() => {
         if (!isDragging && state.pointedNoteId === noteId) setNoteWedgePop(noteId, true);
       }, 150);
