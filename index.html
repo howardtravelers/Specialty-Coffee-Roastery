@@ -2774,80 +2774,85 @@
       }
     }
 
-    // Correct only the six major category titles called out in mobile review.
-    // Use each rendered text box's actual centre and the category arc's own midpoint.
-    // The wheel hub, radii, arc angles, colors and all desktop coordinates stay unchanged.
+    // Mobile-only: position the six requested major labels at the true centreline
+    // of the category annulus. Do NOT use each sector's area centroid: that radius
+    // changes with sector angle and makes otherwise centred labels appear to drift
+    // into neighbouring cells. All six labels share the same radial midline.
+    // Then compensate for the browser's actual glyph bounding box so the visible
+    // text (not merely the SVG text anchor) is centred horizontally and vertically.
     const MOBILE_MAJOR_CATEGORY_LABELS = new Set([
       'fruity', 'floral', 'sweet', 'nutty_cocoa', 'spices', 'roasted'
     ]);
     function centerMobileMajorCategoryLabels() {
       const isMobileLayout = window.matchMedia('(max-width:640px), (pointer:coarse)').matches;
+      const radialMidline = (R1_IN + R1_OUT) / 2;
+
       for (const id of MOBILE_MAJOR_CATEGORY_LABELS) {
         const txt = wheelTextIndex.category.get(id);
         if (!txt) continue;
-        if (!isMobileLayout && txt.dataset.mobileCentered !== '1') continue;
 
-        const baseXText = txt.dataset.baseX;
-        const baseYText = txt.dataset.baseY;
-        const baseX = Number(baseXText);
-        const baseY = Number(baseYText);
-        let x = baseX;
-        let y = baseY;
-
-        if (isMobileLayout) {
-          // The visual centre of an annular sector is its area centroid, not the
-          // arithmetic mean of the inner/outer radii. Sector angles vary widely
-          // (e.g. Fruity vs Floral), so each major label needs its own radial centre.
-          const category = LEVEL1_ARCS.find(item => item.id === id);
-          let targetX = baseX;
-          let targetY = baseY;
-          if (category) {
-            const delta = (category.endAngle - category.startAngle) * Math.PI / 180;
-            const radialMoment = (R1_OUT ** 3 - R1_IN ** 3) / (R1_OUT ** 2 - R1_IN ** 2);
-            const centroidRadius = delta > 0
-              ? (4 * Math.sin(delta / 2) / (3 * delta)) * radialMoment
-              : (R1_IN + R1_OUT) / 2;
-            const centroid = polarToCartesian(centroidRadius, category.midAngle);
-            targetX = centroid.x;
-            targetY = centroid.y;
-          }
-
-          txt.setAttribute('dominant-baseline', 'middle');
-          txt.setAttribute('x', targetX.toFixed(3));
-          txt.setAttribute('y', targetY.toFixed(3));
-          try {
-            const box = txt.getBBox();
-            if (box && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
-              // Centre the actual rendered glyph box on this sector's own area centroid.
-              x = targetX - ((box.x + box.width / 2) - targetX);
-              y = targetY - ((box.y + box.height / 2) - targetY);
-            } else {
-              x = targetX;
-              y = targetY;
-            }
-          } catch (_) {
-            x = targetX;
-            y = targetY;
-          }
-          txt.dataset.mobileCentered = '1';
-        } else {
-          // Return to V8's exact anchor and baseline when leaving mobile layout.
+        // A desktop viewport always returns these labels to their untouched V8
+        // anchor and baseline. This intentionally avoids changing desktop layout.
+        if (!isMobileLayout) {
+          if (txt.dataset.mobileCentered !== '1') continue;
+          const bx = txt.dataset.baseX;
+          const by = txt.dataset.baseY;
+          if (bx == null || by == null) continue;
+          txt.setAttribute('x', bx);
+          txt.setAttribute('y', by);
+          txt.setAttribute('text-anchor', 'middle');
           txt.setAttribute('dominant-baseline', 'central');
+          txt.dataset.x = bx;
+          txt.dataset.y = by;
           txt.dataset.mobileCentered = '0';
+          const angle = Number(txt.dataset.angle || 0);
+          const screenAngle = ((angle + state.rotationDeg) % 360 + 360) % 360;
+          const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
+          txt.setAttribute('transform', `rotate(${(angle + flip).toFixed(1)} ${bx} ${by})`);
+          txt.dataset.flipped = flip ? '1' : '0';
+          continue;
         }
 
-        const xText = isMobileLayout ? x.toFixed(2) : baseXText;
-        const yText = isMobileLayout ? y.toFixed(2) : baseYText;
+        const angle = Number(txt.dataset.angle || 0);
+        const target = polarToCartesian(radialMidline, angle);
+        const targetX = target.x;
+        const targetY = target.y;
+
+        // Set a stable baseline/anchor first, then measure the real rendered glyphs.
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('dominant-baseline', 'middle');
+        txt.setAttribute('x', targetX.toFixed(3));
+        txt.setAttribute('y', targetY.toFixed(3));
+
+        let x = targetX;
+        let y = targetY;
+        try {
+          const box = txt.getBBox();
+          if (box && Number.isFinite(box.x) && Number.isFinite(box.y) &&
+              Number.isFinite(box.width) && Number.isFinite(box.height) &&
+              box.width > 0 && box.height > 0) {
+            const glyphCenterX = box.x + box.width / 2;
+            const glyphCenterY = box.y + box.height / 2;
+            // Text x/y are the anchor. Apply the measured glyph-centre offset once.
+            x = targetX + (targetX - glyphCenterX);
+            y = targetY + (targetY - glyphCenterY);
+          }
+        } catch (_) {
+          // Fallback remains the annulus midline; do not apply guessed offsets.
+        }
+
+        const xText = x.toFixed(3);
+        const yText = y.toFixed(3);
         txt.setAttribute('x', xText);
         txt.setAttribute('y', yText);
         txt.dataset.x = xText;
         txt.dataset.y = yText;
-        const baseAngle = Number(txt.dataset.angle || 0);
-        const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
-        const flipped = screenAngle > 90 && screenAngle < 270 ? '1' : '0';
-        const flip = flipped === '1' ? 180 : 0;
-        txt.setAttribute('transform', `rotate(${(baseAngle + flip).toFixed(2)} ${xText} ${yText})`);
-        txt.dataset.flipped = flipped;
+        txt.dataset.mobileCentered = '1';
+
+        const screenAngle = ((angle + state.rotationDeg) % 360 + 360) % 360;
+        const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
+        txt.setAttribute('transform', `rotate(${(angle + flip).toFixed(2)} ${xText} ${yText})`);
+        txt.dataset.flipped = flip ? '1' : '0';
       }
     }
 
