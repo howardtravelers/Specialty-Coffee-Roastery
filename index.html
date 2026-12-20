@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
-  <title>咖啡風味速查 V7 · 指針彈出與大字版</title>
+  <title>V8.6</title>
   <style id="tailwind-precompiled">
 /*! tailwindcss v4.1.10 | MIT License | https://tailwindcss.com */
 @layer properties;
@@ -1442,10 +1442,15 @@
     @media (max-width:390px) {
       #wb-fields-grid { grid-template-columns:minmax(0,1fr); }
       #wb-profile-grid { grid-template-columns:minmax(0,1fr); }
+      #wheel-viewport { height:clamp(300px, 46vh, 360px) !important; height:clamp(300px, 46svh, 360px) !important; }
       #captured-footer { gap:8px; padding-left:10px; padding-right:10px; }
       #btn-generate-card { padding-left:10px; padding-right:10px; font-size:11px; }
     }
+    @media (min-width:391px) and (max-width:640px) {
+      #wheel-viewport { height:clamp(320px, 46vh, 360px) !important; height:clamp(320px, 46svh, 360px) !important; }
+    }
     @media (orientation:landscape) and (max-height:500px) {
+      #wheel-viewport { height:clamp(200px, 58vh, 260px) !important; height:clamp(200px, 58svh, 260px) !important; }
       #card-modal > div { max-height:calc(100dvh - 16px); }
       #card-modal { padding-top:8px; padding-bottom:8px; }
     }
@@ -1524,25 +1529,6 @@
     @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
       #wheel-rotor text[data-ring="2"] { font-size:11.8px !important; }
       #wheel-rotor text[data-ring="1"] { font-size:12.9px !important; }
-    }
-    /* Responsive wheel viewport sizing only: preserve the existing wheel artwork and typography. */
-    @media (max-width:640px) {
-      #wheel-viewport {
-        height:clamp(300px, 48svh, 430px) !important;
-        height:clamp(300px, 48dvh, 430px) !important;
-      }
-    }
-    @media (max-width:390px) {
-      #wheel-viewport {
-        height:clamp(280px, 46svh, 380px) !important;
-        height:clamp(280px, 46dvh, 380px) !important;
-      }
-    }
-    @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
-      #wheel-viewport {
-        height:clamp(200px, 58svh, 280px) !important;
-        height:clamp(200px, 58dvh, 280px) !important;
-      }
     }
 
 
@@ -3080,8 +3066,7 @@
         backBtnEl.classList.add('hidden');
       } else {
         const focusScale = isCompactLandscape ? 0.83 : (isPhone ? 0.889 : 0.771);
-        const focusCenterX = isPhone ? (R3_OUT * focusScale + 4) : 382;
-        cameraEl.setAttribute('transform', `translate(${focusCenterX}, 190) scale(${focusScale})`);
+        cameraEl.setAttribute('transform', `translate(382, 190) scale(${focusScale})`);
         backBtnEl.classList.remove('hidden');
         positionBackButton();
       }
