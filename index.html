@@ -2722,12 +2722,11 @@
     // Mobile-only: center each outer bilingual label by its real rendered SVG bounds.
     // This corrects Safari/iOS baseline and inline-tspan offsets without changing
     // wheel geometry, font sizes, angles, or any desktop coordinates.
-    // Mobile-only: fine-tune outer note label vertical centering along the
-    // rotated label's local y-axis so it sits squarely inside each outer wedge
-    // without shifting desktop coordinates.
-    const MOBILE_OUTER_NOTE_Y_OFFSET = 0.0;
+    // Mobile-only: adjust label rotation angle around its anchor (baseX, baseY)
+    // rather than shifting downward along y.
+    const MOBILE_OUTER_NOTE_ANGLE_OFFSET = 0.0;
 
-    function getMobileOuterNoteLocalOffset(txt, isMobileLayout) {
+    function getMobileOuterNoteAngleOffset(txt, isMobileLayout) {
       if (!isMobileLayout || !txt) {
         if (txt) {
           const zhSpan = txt.querySelector('.wheel-note-zh');
@@ -2735,13 +2734,18 @@
           if (zhSpan) zhSpan.setAttribute('dy', '0');
           if (enSpan) enSpan.setAttribute('dy', '0');
         }
-        return { dx: 0, dy: 0 };
+        return 0;
       }
       const zhSpan = txt.querySelector('.wheel-note-zh');
       const enSpan = txt.querySelector('.wheel-note-en');
       if (zhSpan) zhSpan.setAttribute('dy', '0');
       if (enSpan) enSpan.setAttribute('dy', '0.06em');
-      return { dx: 0, dy: MOBILE_OUTER_NOTE_Y_OFFSET };
+      return MOBILE_OUTER_NOTE_ANGLE_OFFSET;
+    }
+
+    function getMobileOuterNoteLocalOffset(txt, isMobileLayout) {
+      getMobileOuterNoteAngleOffset(txt, isMobileLayout);
+      return { dx: 0, dy: 0 };
     }
 
     function centerMobileOuterNoteLabels() {
@@ -2767,7 +2771,7 @@
           const baseAngle = Number(txt.dataset.angle || 0);
           const screenAngle = ((baseAngle + state.rotationDeg) % 360 + 360) % 360;
           const flip = screenAngle > 90 && screenAngle < 270 ? 180 : 0;
-          const angleText = (baseAngle + flip).toFixed(1);
+          const angleText = (baseAngle + flip + getMobileOuterNoteAngleOffset(txt, isMobileLayout)).toFixed(1);
           const localOff = getMobileOuterNoteLocalOffset(txt, isMobileLayout);
           if (Math.abs(localOff.dx) > 0.01 || Math.abs(localOff.dy) > 0.01) {
             txt.setAttribute('transform', `rotate(${angleText} ${baseXText} ${baseYText}) translate(${localOff.dx.toFixed(2)} ${localOff.dy.toFixed(2)})`);
@@ -2930,7 +2934,7 @@
       const disp = getNotePopDisplacement(noteId, offsetPx);
       const tx = disp.x.toFixed(2);
       const ty = disp.y.toFixed(2);
-      const rot = (baseAngle + flip).toFixed(1);
+      const rot = (baseAngle + flip + getMobileOuterNoteAngleOffset(txt, isMobileLayout)).toFixed(1);
       const localOff = getMobileOuterNoteLocalOffset(txt, isMobileLayout);
       const localPart = (Math.abs(localOff.dx) > 0.01 || Math.abs(localOff.dy) > 0.01)
         ? ` translate(${localOff.dx.toFixed(2)} ${localOff.dy.toFixed(2)})`
