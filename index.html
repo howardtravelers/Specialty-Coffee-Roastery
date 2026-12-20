@@ -2725,14 +2725,22 @@
     // Mobile-only: fine-tune outer note label vertical centering along the
     // rotated label's local y-axis so it sits squarely inside each outer wedge
     // without shifting desktop coordinates.
-    const MOBILE_OUTER_NOTE_Y_OFFSET = 0.6;
+    const MOBILE_OUTER_NOTE_Y_OFFSET = -1.8;
 
     function getMobileOuterNoteLocalOffset(txt, isMobileLayout) {
-      if (!isMobileLayout || !txt) return { dx: 0, dy: 0 };
+      if (!isMobileLayout || !txt) {
+        if (txt) {
+          const zhSpan = txt.querySelector('.wheel-note-zh');
+          const enSpan = txt.querySelector('.wheel-note-en');
+          if (zhSpan) zhSpan.setAttribute('dy', '0');
+          if (enSpan) enSpan.setAttribute('dy', '0');
+        }
+        return { dx: 0, dy: 0 };
+      }
       const zhSpan = txt.querySelector('.wheel-note-zh');
       const enSpan = txt.querySelector('.wheel-note-en');
       if (zhSpan) zhSpan.setAttribute('dy', '0');
-      if (enSpan) enSpan.setAttribute('dy', '0.18em');
+      if (enSpan) enSpan.setAttribute('dy', '0.06em');
       return { dx: 0, dy: MOBILE_OUTER_NOTE_Y_OFFSET };
     }
 
